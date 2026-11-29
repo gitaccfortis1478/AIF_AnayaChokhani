@@ -35,8 +35,10 @@ from google.oauth2 import id_token
 from formaos.definitions import ROOM_CATEGORIES as DEMO_ROOM_CATEGORIES
 from formaos.definitions import ROOM_DEFAULT_NEEDS, ROOM_DESIGN_GUIDANCE
 from formaos.api.marble import create_marble_router
+from formaos.api.catalogue_images import CatalogueImages
 from formaos.api.supabase_accounts import SupabaseAuthStore
 from formaos.api.supabase_projects import SupabaseProjectStore, restore_images
+from formaos.api.r2_images import R2ImageStore
 from formaos.agents.graph_loop import AgentLoopResult, run_agent_loop
 from formaos.agents.critic import critique_design
 from formaos.agents.grounder import ground_design
@@ -60,6 +62,7 @@ register_heif_opener()
 
 APP_ROOT = Path(__file__).resolve().parents[3]
 CATALOGUE_PATH = Path("data/curated/abo_mvp_catalogue_with_images.csv")
+catalogue_images = CatalogueImages(APP_ROOT / "backend" / CATALOGUE_PATH, APP_ROOT / "frontend" / "public")
 CHROMA_PATH = Path("data/vectorstores/chroma")
 RUNTIME_DATA_DIR = Path(os.environ.get("FORMAOS_DATA_DIR", APP_ROOT / ".formaos-data")).expanduser()
 LEGACY_DESIGN_STORE_PATH = Path("/tmp/formaos-app/saved_designs/designs.json")
@@ -361,7 +364,10 @@ auth_store: FileAuthStore | SupabaseAuthStore = (
     SupabaseAuthStore(supabase_url, supabase_secret, AUTH_SESSION_DAYS, file_auth_store.previous_google_profile)
     if supabase_url else file_auth_store
 )
-project_store = SupabaseProjectStore(supabase_url, supabase_secret) if supabase_url else None
+image_store = R2ImageStore.from_environment()
+if image_store and not supabase_url:
+    raise RuntimeError("Configure Supabase project storage before enabling R2.")
+project_store = SupabaseProjectStore(supabase_url, supabase_secret, image_store) if supabase_url else None
 
 
 STYLE_PROFILES: dict[str, str] = {
@@ -691,14 +697,14 @@ def summarize_design(design: dict[str, Any]) -> DesignSummary:
     )
 
 
-def stored_designs(owner_id: str | None, project_id: str | None = None) -> list[dict[str, Any]]:
+def stored_designs(owner_id: str | None, project_id: str | None = None, *, preview_only: bool = False) -> list[dict[str, Any]]:
     local = {
         str(design["design_id"]): design for design in design_store.values()
         if (owner_id is None or design.get("user_id") == owner_id)
         and (project_id is None or (design.get("project_id") or design.get("session_id")) == project_id)
     }
     if project_store is not None and owner_id is not None:
-        for design in project_store.list_designs(owner_id, project_id):
+        for design in project_store.list_designs(owner_id, project_id, preview_only=preview_only):
             design_id = design["design_id"]
             local[design_id] = restore_images(design, local.get(design_id))
     return list(local.values())
@@ -1300,36 +1306,9 @@ def product_image_references(
         # rich.print(f"normalized image_path: {image_path!r}")
         # rich.print(f"starts with product-images/: {image_path.startswith('product-images/')}")
 
-        if not image_path.startswith("product-images/"):
-            # rich.print("SKIP: image path does not start with product-images/")
+        image_data_url = catalogue_images.data_url(image_path)
+        if image_data_url is None:
             continue
-
-        local_path = Path("public") / image_path
-
-        # rich.print(f"local_path: {local_path}")
-        # rich.print(f"absolute local_path: {local_path.resolve()}")
-        # rich.print(f"exists: {local_path.exists()}")
-        # rich.print(f"is_file: {local_path.is_file()}")
-
-        try:
-            image_bytes = local_path.read_bytes()
-            # rich.print(f"READ SUCCESS: {len(image_bytes)} bytes")
-        except OSError as exc:
-            # rich.print(f"READ FAILED: {type(exc).__name__}: {exc}")
-            continue
-
-        suffix = local_path.suffix.lower()
-        # rich.print(f"suffix: {suffix}")
-
-        mime_type = (
-            "image/png"
-            if suffix == ".png"
-            else "image/webp"
-            if suffix == ".webp"
-            else "image/jpeg"
-        )
-
-        encoded = base64.b64encode(image_bytes).decode("ascii")
 
         label = clean_prompt_part(
             f"exact {slot.get('slot', {}).get('category', 'product')} "
@@ -1338,12 +1317,7 @@ def product_image_references(
         )
 
         # rich.print(f"label: {label!r}")
-        # rich.print(f"mime_type: {mime_type}")
-        # rich.print(f"encoded length: {len(encoded)}")
-
-        references.append(
-            (label, f"data:{mime_type};base64,{encoded}")
-        )
+        references.append((label, image_data_url))
 
         # rich.print(f"REFERENCE APPENDED. Count is now {len(references)}")
 
@@ -1379,20 +1353,17 @@ def product_match_candidates(
         for item in slot_candidates:
             item_id = str((item or {}).get("item_id") or "")
             image_path = str((item or {}).get("image_path") or "").lstrip("/")
-            if not item_id or item_id in seen_ids or not image_path.startswith("product-images/"):
+            if not item_id or item_id in seen_ids:
                 continue
-            try:
-                image_bytes = (APP_ROOT / "public" / image_path).read_bytes()
-            except OSError:
+            image_data_url = catalogue_images.data_url(image_path)
+            if image_data_url is None:
                 continue
-            suffix = Path(image_path).suffix.lower()
-            mime_type = "image/png" if suffix == ".png" else "image/webp" if suffix == ".webp" else "image/jpeg"
             candidates.append(
                 {
                     "category": category,
                     "placement_zone": grounded_slot.get("placement_zone"),
                     "item": dict(item),
-                    "image_data_url": f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}",
+                    "image_data_url": image_data_url,
                 }
             )
             seen_ids.add(item_id)
@@ -1650,7 +1621,7 @@ async def analyze_generated_products(
 ) -> list[dict[str, Any]]:
     proposed = selected_product_snapshots(design)
     api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("OPENAI_API")
-    candidates = product_match_candidates(design)
+    candidates = await asyncio.to_thread(product_match_candidates, design)
     if not api_key or not image_data_url or not candidates:
         return proposed
     candidate_ids = [str(candidate["item"].get("item_id")) for candidate in candidates]
@@ -1954,7 +1925,7 @@ def list_designs(
 ) -> DesignListResponse:
     signed_in_user = request_user(request)
     owner_id = signed_in_user["id"] if signed_in_user else user_id
-    designs = stored_designs(owner_id, project_id)
+    designs = stored_designs(owner_id, project_id, preview_only=True)
     summaries = sorted(
         (summarize_design(design) for design in designs),
         key=lambda summary: summary.generated_at,
@@ -1968,8 +1939,17 @@ def list_projects(request: Request) -> dict[str, Any]:
     user = authenticated_user(request)
     return {
         "storage_enabled": project_store is not None,
+        "image_storage_enabled": project_store is not None and project_store.images is not None,
         "projects": project_store.list_projects(user["id"]) if project_store is not None else [],
     }
+
+
+@app.get("/api/projects/{project_id}/draft")
+def get_project_draft(project_id: str, request: Request) -> dict[str, Any]:
+    user = authenticated_user(request)
+    if project_store is None:
+        raise typed_error(404, "not_found", "Project not found.")
+    return {"draft_progress": project_store.get_draft(project_id, user["id"])}
 
 
 @app.put("/api/projects/{project_id}")
@@ -2095,7 +2075,8 @@ async def create_concept_image(payload: ConceptImageRequest, request: Request) -
     remaining_reference_slots = max(0, 18 - len(references))    # ...
     rich.print(f"Remaining reference slots: {remaining_reference_slots}")
     references.extend(
-        product_image_references(
+        await asyncio.to_thread(
+            product_image_references,
             payload.grounded_design or existing_design,
             remaining_reference_slots,
             revision_text,
@@ -2304,6 +2285,15 @@ def select_design_item(design_id: str, payload: SelectItemRequest, request: Requ
     design["generated_at"] = datetime.now(UTC).isoformat()
     save_design(design_id, design)
     return DesignResponse(design=design)
+
+
+@app.get("/api/catalogue/images/{filename}", response_class=Response)
+def get_catalogue_image(filename: str) -> Response:
+    image = catalogue_images.read(f"product-images/{filename}")
+    if image is None:
+        raise typed_error(404, "not_found", "Catalogue image not found.")
+    content_type, content = image
+    return Response(content, media_type=content_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/catalogue/search", response_model=CatalogueSearchResponse)

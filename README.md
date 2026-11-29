@@ -116,6 +116,70 @@ Health check:
 curl "${NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL}/api/health"
 ```
 
+### Production catalogue and project images
+
+In the Supabase SQL Editor, apply any pending files in [supabase/migrations](supabase/migrations)
+in filename order. The catalogue migration enables pgvector and creates a service-role-only
+search function. The app uses the existing 384-dimensional catalogue embeddings and applies
+the category, dimensions and budget filters in Postgres.
+
+From the repository root, load the target project's `SUPABASE_URL` and
+`SUPABASE_SECRET_KEY` into the shell or the local `.env`, then run:
+
+```sh
+uv run --directory backend python -m formaos.catalogue.index_catalogue --catalogue data/curated/abo_mvp_catalogue_with_images.csv --seed-pgvector --smoke-pgvector
+```
+
+Seeding upserts by item ID. Run it again when catalogue rows change. Removed CSV rows
+remain in the table until removed explicitly. Set `CATALOGUE_VECTOR_STORE=pgvector`
+on the backend after the smoke checks pass.
+
+In Cloudflare, create a private R2 bucket, such as `myspace-project-images`. Create an R2
+API token with **Object Read & Write** access restricted to that bucket. Copy the account's
+S3 endpoint URL, access key ID and secret access key to the backend's Render environment:
+
+```dotenv
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SECRET_KEY=<server-side Supabase secret key>
+CATALOGUE_VECTOR_STORE=pgvector
+R2_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+R2_BUCKET=myspace-project-images
+R2_ACCESS_KEY_ID=<R2 access key ID>
+R2_SECRET_ACCESS_KEY=<R2 secret access key>
+NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://designmyspace-p2zm.onrender.com
+MYSPACE_COOKIE_SECURE=1
+MYSPACE_COOKIE_SAMESITE=none
+```
+
+On the frontend Render service, set these values before rebuilding:
+
+```dotenv
+NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://designmyspace-p2zm.onrender.com
+NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL=https://designmyspace-api.onrender.com
+```
+
+Add `https://designmyspace-p2zm.onrender.com` to the Google OAuth client's authorized
+JavaScript origins. If `www.myspace.design` still serves the app, also keep that origin
+in Google OAuth and in the backend's comma-separated frontend origins. Rebuild both
+services with the updated settings.
+
+To verify image storage, sign in, create a project with a room photo, generate an image,
+and reopen the project in another browser with the same account. Generated images and
+draft photos are written to R2 on save. Keep the existing backend disk and browser
+drafts for older images until those projects have been saved with R2 enabled. Project
+deletion removes the Supabase references. The private R2 objects remain in the bucket.
+
+### ABO catalogue images
+
+Upload the JPGs from `frontend/public/product-images/` into the private
+`myspace-abo-catalogue` bucket under the `product-images/` prefix. Use a
+bucket-scoped Object Read token on the Render backend and set
+`CATALOGUE_R2_ENDPOINT_URL`, `CATALOGUE_R2_BUCKET`, `CATALOGUE_R2_ACCESS_KEY_ID`,
+and `CATALOGUE_R2_SECRET_ACCESS_KEY` there. The upload script needs a separate
+Object Read & Write token. The backend serves curated images at
+`GET /api/catalogue/images/{filename}` and uses the same objects for generation
+and product matching. Catalogue search still uses the seeded Supabase records.
+
 Core API routes:
 
 - `GET /api/health`

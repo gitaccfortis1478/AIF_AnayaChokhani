@@ -1,10 +1,13 @@
 import json
+from io import BytesIO
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from fastapi import HTTPException
 
 from formaos.api.supabase_projects import SupabaseProjectStore, restore_images
+from formaos.api.r2_images import R2ImageStore
 
 
 @pytest.fixture
@@ -53,8 +56,9 @@ def test_draft_cannot_claim_another_owners_project(store_for):
     assert denied.value.status_code == 404
 
 
-def test_design_round_trip_uses_project_owner_and_keeps_images_local(store_for):
-    image = "data:image/jpeg;base64,example"
+@pytest.mark.parametrize("use_r2", [False, True])
+def test_design_round_trip_uses_project_owner(store_for, use_r2):
+    image = "data:image/jpeg;base64,cGhvdG8="
     generated_at = "2026-11-22T00:00:00+00:00"
     summary = {
         "design_id": "design-1", "project_id": "project-1", "project_name": "Living room",
@@ -81,8 +85,46 @@ def test_design_round_trip_uses_project_owner_and_keeps_images_local(store_for):
         return httpx.Response(200, json=rows)
 
     store = store_for(send)
+    if use_r2:
+        store.images = R2ImageStore("https://r2.example.test", "images", "test-key", "test-secret")
+        store.images.client = Mock()
+        store.images.client.get_object.side_effect = lambda **_: {
+            "Body": BytesIO(b"photo"), "ContentType": "image/jpeg",
+        }
     store.save_design(design, summary)
     assert store.get_design("design-1", "other-owner") is None
     remote = store.get_design("design-1", "owner-1")
-    assert remote["concept_image"] == {"revision_id": "r1"}
+    if use_r2:
+        assert remote["concept_image"]["image_data_url"] == image
+        assert store.list_designs("owner-1", preview_only=True)[0]["concept_image"]["image_data_url"] == image
+    else:
+        assert remote["concept_image"] == {"revision_id": "r1"}
     assert restore_images(remote, design)["concept_image"]["image_data_url"] == image
+
+
+def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for):
+    original = "data:image/png;base64,cGhvdG8="
+    r2 = R2ImageStore("https://r2.example.test", "images", "test-key", "test-secret")
+    r2.client = Mock()
+    r2.client.get_object.side_effect = lambda **_: {"Body": BytesIO(b"photo"), "ContentType": "image/png"}
+    project = {"project_id": "project-1", "project_name": "Living room", "draft_progress": {}}
+
+    def send(request):
+        assert request.url.params["user_id"] == "eq.owner-1"
+        if request.method == "PATCH":
+            project.update(json.loads(request.content))
+            assert original not in request.content.decode()
+        return httpx.Response(200, json=[project])
+
+    store = store_for(send)
+    store.images = r2
+    draft = {"step": 2, "photos": [{"name": "room.png", "dataUrl": original}]}
+    store.save_draft("project-1", "owner-1", "Living room", draft)
+
+    assert store.list_projects("owner-1")[0]["draft_progress"]["photos"] == [{"name": "room.png"}]
+    r2.client.get_object.assert_not_called()
+    assert store.get_draft("project-1", "owner-1") == draft
+    upload = r2.client.put_object.call_args.kwargs
+    assert upload["Body"] == b"photo"
+    assert upload["Key"].startswith(r2.prefix("owner-1", "project-1"))
+    r2.client.get_object.assert_called_once_with(Bucket="images", Key=upload["Key"])

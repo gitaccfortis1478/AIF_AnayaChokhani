@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -12,7 +13,9 @@ from typing import Any
 
 import rich
 import chromadb
+import httpx
 from chromadb import EmbeddingFunction, Embeddings
+from dotenv import load_dotenv
 
 
 COLLECTION_NAME = "formaos_catalogue_v1"
@@ -150,6 +153,35 @@ def metadata_passes(
     return True
 
 
+def supabase_catalogue_client() -> httpx.Client:
+    url = os.environ.get("SUPABASE_URL", "").strip()
+    key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not url or not key:
+        raise RuntimeError("Set SUPABASE_URL and SUPABASE_SECRET_KEY for pgvector.")
+    return httpx.Client(base_url=f"{url.rstrip('/')}/rest/v1/", headers={"apikey": key}, timeout=20)
+
+
+def seed_pgvector(catalogue_path: Path) -> None:
+    rows = load_catalogue(catalogue_path)
+    if not rows:
+        raise ValueError("The catalogue CSV is empty.")
+    fields = ("item_id", "category", "width_cm", "depth_cm", "height_cm", "price_inr")
+    with supabase_catalogue_client() as client:
+        for start in range(0, len(rows), 100):
+            batch = []
+            for row in rows[start:start + 100]:
+                metadata = numeric_metadata(row)
+                batch.append({
+                    **{field: metadata[field] for field in fields},
+                    "metadata": metadata,
+                    "embedding": hashing_embedding(searchable_text(row)),
+                })
+            client.post("yourspace_catalogue_vectors", params={"on_conflict": "item_id"},
+                        headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+                        json=batch).raise_for_status()
+    print(f"Upserted {len(rows)} catalogue rows into Supabase.")
+
+
 def search_items(
     query: str,
     category: str | None = None,
@@ -160,6 +192,22 @@ def search_items(
     chroma_path: Path = Path("data/vectorstores/chroma"),
     max_height_cm: float | None = None,
 ) -> list[dict[str, object]]:
+    if k <= 0:
+        return []
+    if os.environ.get("CATALOGUE_VECTOR_STORE") == "pgvector":
+        with supabase_catalogue_client() as client:
+            response = client.post("rpc/yourspace_match_catalogue", json={
+                "query_embedding": hashing_embedding(query),
+                "category_filter": category or None,
+                "width_limit": max_width_cm,
+                "depth_limit": max_depth_cm,
+                "height_limit": max_height_cm,
+                "price_limit": max_price_inr,
+                "match_count": k,
+            })
+            response.raise_for_status()
+        return [{**row["metadata"], "distance": row["distance"]} for row in response.json()]
+
     client = client_for(chroma_path)
     # collection = client.get_collection(COLLECTION_NAME, embedding_function=HashingEmbeddingFunction())
     collection = client.get_or_create_collection(COLLECTION_NAME, embedding_function=HashingEmbeddingFunction())
@@ -313,9 +361,23 @@ def main() -> None:
     parser.add_argument("--summary", default="artifacts/metrics/chroma_index_summary.json")
     parser.add_argument("--smoke-report", default="artifacts/metrics/retrieval_smoke_report.json")
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--seed-pgvector", action="store_true")
+    parser.add_argument("--smoke-pgvector", action="store_true")
+    parser.add_argument("--env-file", type=Path, default=Path(__file__).resolve().parents[3] / ".env")
     args = parser.parse_args()
 
     chroma_path = Path(args.chroma_path)
+    if args.seed_pgvector or args.smoke_pgvector:
+        load_dotenv(args.env_file)
+        if args.seed_pgvector:
+            seed_pgvector(Path(args.catalogue))
+        if args.smoke_pgvector:
+            os.environ["CATALOGUE_VECTOR_STORE"] = "pgvector"
+            validation = validate_smoke_report(smoke_queries(chroma_path))
+            print(json.dumps(validation, indent=2))
+            if not validation["passed"]:
+                sys.exit(1)
+        return
     summary = build_index(Path(args.catalogue), chroma_path)
     report = smoke_queries(chroma_path)
     validation = validate_smoke_report(report)

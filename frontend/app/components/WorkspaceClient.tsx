@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteProjectDraft, readProjectDrafts, writeProjectDraft } from "./projectDrafts";
 import { formatCurrency } from "../data";
+import { catalogueImageUrl } from "../catalogueImage";
 import { BeforeAfterSlider } from "./BeforeAfterSlider";
 import { MarbleWorldPanel } from "./MarbleWorldPanel";
 import { ZoneGrid, type ZoneGridItem } from "./ZoneGrid";
@@ -275,10 +276,7 @@ function cmValue(value: number, unit: Unit) {
 }
 
 function safeImagePath(item: CatalogueItem) {
-  if (item.image_available && item.image_path) {
-    return item.image_path.startsWith("/") ? item.image_path : `/${item.image_path}`;
-  }
-  return "/product-placeholder.svg";
+  return catalogueImageUrl(item.image_available ? item.image_path : null);
 }
 
 function productSearchUrl(item: CatalogueItem) {
@@ -288,7 +286,7 @@ function productSearchUrl(item: CatalogueItem) {
 function safePreviewPath(summary: DesignSummary) {
   if (summary.preview_image_data_url) return summary.preview_image_data_url;
   if (summary.preview_image_path) {
-    return summary.preview_image_path.startsWith("/") ? summary.preview_image_path : `/${summary.preview_image_path}`;
+    return catalogueImageUrl(summary.preview_image_path);
   }
   return "/product-placeholder.svg";
 }
@@ -649,6 +647,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [drafts, setDrafts] = useState<ProjectDraft[]>([]);
   const [storedProjects, setStoredProjects] = useState<StoredProject[]>([]);
   const [projectStorageEnabled, setProjectStorageEnabled] = useState<boolean | null>(null);
+  const [imageStorageEnabled, setImageStorageEnabled] = useState(false);
   const draftWrites = useRef<Promise<void>>(Promise.resolve());
   const [draftError, setDraftError] = useState("");
   const [routeError, setRouteError] = useState("");
@@ -852,10 +851,11 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           apiFetch("/api/projects").then(parseResponse).catch(() => {
             if (active) setDraftError("Could not load projects from the database.");
             return { storage_enabled: null, projects: [] };
-          }) as Promise<{ storage_enabled: boolean | null; projects: StoredProject[] }>,
+          }) as Promise<{ storage_enabled: boolean | null; image_storage_enabled?: boolean; projects: StoredProject[] }>,
         ]);
         if (!active) return;
         setProjectStorageEnabled(projectList.storage_enabled);
+        setImageStorageEnabled(projectList.image_storage_enabled === true);
         setStoredProjects(projectList.projects);
         const browserDrafts = new Map(localDrafts.map((draft) => [draft.id, draft]));
         for (const project of projectList.projects) {
@@ -863,7 +863,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           if (typeof saved.step !== "number") continue;
           const local = browserDrafts.get(project.project_id);
           if (local && Date.parse(local.updatedAt) > Date.parse(project.updated_at)) continue;
-          const photos = local?.intake.photos ?? [];
+          const photos = projectList.image_storage_enabled && !saved.photos?.length ? [] : local?.intake.photos ?? [];
           browserDrafts.set(project.project_id, {
             ownerId: payload.user.id, id: project.project_id, name: project.project_name,
             updatedAt: project.updated_at, designId: local?.designId,
@@ -873,8 +873,22 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         const mergedDrafts = [...browserDrafts.values()];
         setDrafts(mergedDrafts);
         if (!routeId) return;
-        const draft = browserDrafts.get(routeId);
+        let draft = browserDrafts.get(routeId);
         const storedProject = projectList.projects.find((project) => project.project_id === routeId);
+        if (draft && storedProject && projectList.image_storage_enabled
+          && draft.updatedAt === storedProject.updated_at && storedProject.draft_progress.photos?.length) {
+          try {
+            const remote = await apiFetch(`/api/projects/${encodeURIComponent(routeId)}/draft`).then(parseResponse);
+            const photos = (remote.draft_progress as ProjectDraft["intake"]).photos.filter(
+              (photo) => typeof photo.dataUrl === "string" && photo.dataUrl.startsWith("data:image/"),
+            );
+            if (photos.length) draft = { ...draft, intake: { ...remote.draft_progress, photos } };
+          } catch (caught) {
+            if (active) setRouteError(caught instanceof Error ? caught.message : "Could not load your project photos.");
+            return;
+          }
+          if (!active) return;
+        }
         const saved = remoteDesigns.filter((entry) => entry.project_id === routeId)
           .sort((left, right) => Date.parse(right.generated_at) - Date.parse(left.generated_at))[0];
         const savedId = saved?.design_id ?? draft?.designId;
@@ -918,7 +932,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       }
     });
   }, [authLoading, routeError, activeDraftId, homeowner, design?.design_id, design?.project_name,
-    projectName, intake, projectStorageEnabled, deletingProjectId]);
+    projectName, intake, projectStorageEnabled, imageStorageEnabled, deletingProjectId]);
 
   useEffect(() => {
     if (!authLoading && !routeId && window.location.hash === "#new-project") highlightWorkspace();
@@ -1044,8 +1058,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         project_name: draft.name,
         draft_progress: {
           ...draft.intake,
-          // IndexedDB keeps the image bytes until object storage is available.
-          photos: draft.intake.photos.map(({ name, note }) => ({ name, note })),
+          photos: imageStorageEnabled ? draft.intake.photos : draft.intake.photos.map(({ name, note }) => ({ name, note })),
         },
       }),
     });

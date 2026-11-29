@@ -1,4 +1,5 @@
 import { imageSmokeItems } from "./smoke-items";
+import { catalogueImageUrl } from "../catalogueImage";
 
 export default function ImageSmokePage() {
   return (
@@ -15,7 +16,7 @@ export default function ImageSmokePage() {
       <section className="image-smoke-grid" aria-label="Catalogue image smoke test">
         {imageSmokeItems.map((product) => (
           <article className="image-card" key={product.itemId}>
-            <img src={product.imageSrc} alt={product.title} />
+            <img src={catalogueImageUrl(product.imageSrc)} alt={product.title} />
             <div>
               <span className="product-id">{product.itemId}</span>
               <h2>{product.title}</h2>

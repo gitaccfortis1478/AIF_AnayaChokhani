@@ -1,4 +1,5 @@
 import { formatCurrency, products } from "../data";
+import { catalogueImageUrl } from "../catalogueImage";
 
 export default function CataloguePage() {
   return (
@@ -17,7 +18,7 @@ export default function CataloguePage() {
         {products.map((product) => (
           <article className="catalogue-card" key={product.id}>
             <div className="catalogue-image-frame">
-              <img src={product.imageSrc} alt={product.name} />
+              <img src={catalogueImageUrl(product.imageSrc)} alt={product.name} />
               <span>{product.category}</span>
             </div>
             <div className="catalogue-card-body">

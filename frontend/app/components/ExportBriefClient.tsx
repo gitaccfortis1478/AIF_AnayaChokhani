@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatCurrency } from "../data";
+import { catalogueImageUrl } from "../catalogueImage";
 
 const API_BASE = (process.env.NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL ?? "").replace(/\/$/, "");
 
@@ -77,10 +78,7 @@ function apiUrl(path: string) {
 }
 
 function imagePath(item: ExportItem) {
-  if (item.image_available && item.image_path) {
-    return item.image_path.startsWith("/") ? item.image_path : `/${item.image_path}`;
-  }
-  return "/product-placeholder.svg";
+  return catalogueImageUrl(item.image_available ? item.image_path : null);
 }
 
 async function waitForImages(container: ParentNode) {

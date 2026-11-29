@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException
+from formaos.api.r2_images import R2ImageStore
 
 logger = logging.getLogger(__name__)
 PROJECT_FIELDS = "project_id,project_name,updated_at,draft_progress"
@@ -39,7 +40,8 @@ def restore_images(metadata: Any, local: Any) -> Any:
 
 
 class SupabaseProjectStore:
-    def __init__(self, url: str, secret_key: str) -> None:
+    def __init__(self, url: str, secret_key: str, images: R2ImageStore | None = None) -> None:
+        self.images = images
         self._client = httpx.Client(
             base_url=f"{url.rstrip('/')}/rest/v1/",
             headers={"apikey": secret_key},
@@ -68,9 +70,26 @@ class SupabaseProjectStore:
                 return rows
 
     def list_projects(self, owner_id: str) -> list[dict[str, Any]]:
-        return self._list(PROJECT_TABLE, {
+        rows = self._list(PROJECT_TABLE, {
             "user_id": f"eq.{owner_id}", "select": PROJECT_FIELDS, "order": "updated_at.desc,project_id.asc",
         })
+        for row in rows:
+            draft = row.get("draft_progress")
+            if isinstance(draft, dict) and isinstance(draft.get("photos"), list):
+                draft["photos"] = [
+                    {key: value for key, value in photo.items() if key in {"name", "note"}}
+                    for photo in draft["photos"] if isinstance(photo, dict)
+                ]
+        return rows
+
+    def get_draft(self, project_id: str, owner_id: str) -> dict[str, Any]:
+        rows = self._request("GET", PROJECT_TABLE, params={
+            "user_id": f"eq.{owner_id}", "project_id": f"eq.{project_id}", "select": "draft_progress",
+        })
+        if not rows:
+            raise HTTPException(404, detail="Project not found.")
+        draft = rows[0]["draft_progress"]
+        return self.images.decode(draft, owner_id, project_id) if self.images else draft
 
     def ensure_project(self, project_id: str, owner_id: str, name: str) -> None:
         filters = {
@@ -91,7 +110,11 @@ class SupabaseProjectStore:
         filters = {
             "project_id": f"eq.{project_id}", "user_id": f"eq.{owner_id}", "select": "project_id",
         }
-        fields = {"project_name": name, "draft_progress": metadata_only(draft)}
+        if self.images:
+            self.ensure_project(project_id, owner_id, name)
+        fields = {"project_name": name, "draft_progress": (
+            self.images.encode(draft, owner_id, project_id) if self.images else metadata_only(draft)
+        )}
         headers = {"Prefer": "return=representation"}
         if self._request("PATCH", PROJECT_TABLE, params=filters, headers=headers, json=fields):
             return
@@ -116,14 +139,26 @@ class SupabaseProjectStore:
         rows = self._request("GET", DESIGN_TABLE, params={
             "design_id": f"eq.{design_id}", "project.user_id": f"eq.{owner_id}", "select": DESIGN_FIELDS,
         })
-        return self.design_payload(rows[0]) if rows else None
+        if not rows:
+            return None
+        design = self.design_payload(rows[0])
+        return self.images.decode(design, owner_id, design["project_id"]) if self.images else design
 
-    def list_designs(self, owner_id: str, project_id: str | None = None) -> list[dict[str, Any]]:
+    def list_designs(self, owner_id: str, project_id: str | None = None, *, preview_only: bool = False) -> list[dict[str, Any]]:
         params = {"project.user_id": f"eq.{owner_id}", "select": DESIGN_FIELDS,
                   "order": "generated_at.desc,design_id.asc"}
         if project_id:
             params["project_id"] = f"eq.{project_id}"
-        return [self.design_payload(row) for row in self._list(DESIGN_TABLE, params)]
+        designs = [self.design_payload(row) for row in self._list(DESIGN_TABLE, params)]
+        if self.images:
+            for index, design in enumerate(designs):
+                if preview_only:
+                    design["concept_image"] = self.images.decode(
+                        design.get("concept_image"), owner_id, design["project_id"],
+                    )
+                else:
+                    designs[index] = self.images.decode(design, owner_id, design["project_id"])
+        return designs
 
     def save_design(self, design: dict[str, Any], summary: dict[str, Any]) -> None:
         self.ensure_project(summary["project_id"], summary["user_id"], design.get("project_name") or summary["project_name"])
@@ -131,12 +166,14 @@ class SupabaseProjectStore:
             "design_id", "project_id", "session_id", "generated_at", "status",
             "room_type", "total_price_inr", "item_count", "style_words",
         )
+        data = {
+            key: value for key, value in design.items()
+            if key not in {"design_id", "project_id", "session_id", "generated_at", "status",
+                           "user_id", "project_name", "image_data_url"}
+        }
         self._request("POST", DESIGN_TABLE, params={"on_conflict": "design_id"},
                       headers={"Prefer": "resolution=merge-duplicates"}, json={
             **{key: summary[key] for key in columns},
-            "design_data": metadata_only({
-                key: value for key, value in design.items()
-                if key not in {"design_id", "project_id", "session_id", "generated_at", "status",
-                               "user_id", "project_name", "image_data_url"}
-            }),
+            "design_data": (self.images.encode(data, summary["user_id"], summary["project_id"])
+                            if self.images else metadata_only(data)),
         })
