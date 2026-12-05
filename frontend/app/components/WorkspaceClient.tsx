@@ -678,7 +678,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [widthInput, setWidthInput] = useState("14");
   const [depthInput, setDepthInput] = useState("18");
   const [heightInput, setHeightInput] = useState("10");
-  const [editingDimension, setEditingDimension] = useState<string | null>(null);
   const [budget, setBudget] = useState(presetBudgetNumber);
   const [budgetInput, setBudgetInput] = useState(String(presetBudgetNumber));
   const [selectedStyles, setSelectedStyles] = useState(["Modern"]);
@@ -1741,7 +1740,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       </div>
 
       {step < 5 ? (
-        <form className="ys-wizard-card" onSubmit={nextStep}>
+        <form className="ys-wizard-card" noValidate={step === 0} onSubmit={nextStep}>
           {step === 0 ? (
             <section className="ys-step-layout">
               <div>
@@ -1790,52 +1789,45 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
               </div>
               <div className="ys-form-grid">
                 <strong>Room dimensions</strong>
-                <fieldset className="ys-dimension-units wide">
-                  <legend>Select unit</legend>
-                  <div>
-                    {units.map((option) => (
-                      <label key={option}>
-                        <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
-                          setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
-                          setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
-                          setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
-                          setUnit(option);
-                        }} />
-                        {option}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
+                <div className="ys-dimension-units wide" role="group" aria-labelledby="room-unit-label">
+                  <span id="room-unit-label">Select Unit</span>
+                  {units.map((option) => (
+                    <label key={option}>
+                      <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
+                        setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
+                        setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
+                        setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
+                        setUnit(option);
+                      }} />
+                      {option}
+                    </label>
+                  ))}
+                </div>
                 {([
                   { field: "depth", label: "Length", value: depthInput, setValue: setDepthInput },
                   { field: "width", label: "Width", value: widthInput, setValue: setWidthInput },
                   { field: "height", label: "Height", value: heightInput, setValue: setHeightInput },
                 ] as const).map(({ field, label, value, setValue }) => {
                   const id = `room-${field}`;
-                  const fieldError = editingDimension === field ? undefined : dimensionFieldErrors[field];
+                  const fieldError = dimensionFieldErrors[field];
                   return (
                     <div key={field} className="ys-dimension-field">
                       <label htmlFor={id}>{label}</label>
-                      <input
-                        id={id}
-                        type="text"
-                        inputMode="decimal"
-                        value={value}
-                        aria-invalid={Boolean(fieldError)}
-                        aria-describedby={fieldError ? `${id}-error` : undefined}
-                        onFocus={() => setEditingDimension(field)}
-                        onChange={(event) => {
-                          const next = event.target.value.replace(",", ".");
-                          if (/^\d*(?:\.\d*)?$/.test(next) && (next === "." || Number.isFinite(Number(next)))) {
+                      <div className="ys-dimension-input">
+                        <input
+                          id={id}
+                          type="number"
+                          step={1}
+                          value={value}
+                          aria-invalid={Boolean(fieldError)}
+                          aria-describedby={fieldError ? `${id}-unit ${id}-error` : `${id}-unit`}
+                          onChange={(event) => {
+                            const next = event.target.value;
                             setValue(next.replace(/^0+(?=\d)/, ""));
-                          }
-                        }}
-                        onBlur={() => {
-                          setEditingDimension(null);
-                          if (value === ".") setValue("");
-                          else if (value.endsWith(".")) setValue(value.slice(0, -1));
-                        }}
-                      />
+                          }}
+                        />
+                        <span id={`${id}-unit`}>{unit}</span>
+                      </div>
                       {fieldError && <small id={`${id}-error`} className="ys-dimension-error" role="alert">{fieldError}</small>}
                     </div>
                   );

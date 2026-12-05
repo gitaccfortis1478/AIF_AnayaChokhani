@@ -5127,31 +5127,23 @@ body:has(.ys-landing) .site-header {
 }
 
 .ys-dimension-units {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.ys-dimension-units legend {
-  margin-bottom: 8px;
-  padding: 0;
+.ys-dimension-units > span {
+  margin-right: 4px;
   color: var(--ys-muted);
   font-size: 0.82rem;
   font-weight: 750;
-}
-
-.ys-dimension-units > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .ys-dimension-units label {
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 clamp(6px, 1.6vw, 12px);
   border: 1px solid var(--ys-line);
   border-radius: 9px;
   background: white;
@@ -5169,8 +5161,27 @@ body:has(.ys-landing) .site-header {
   min-width: 0;
 }
 
-.ys-dimension-field input {
-  padding-inline: 10px;
+.ys-dimension-input {
+  position: relative;
+}
+
+.ys-dimension-input input {
+  padding-inline: 8px 26px;
+  appearance: auto;
+}
+
+.ys-dimension-input input::-webkit-inner-spin-button {
+  opacity: 1;
+}
+
+.ys-dimension-input span {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  transform: translateY(-50%);
+  color: var(--ys-muted);
+  font-size: 0.75rem;
+  pointer-events: none;
 }
 
 .ys-form-grid input[aria-invalid="true"] {
