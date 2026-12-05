@@ -5126,14 +5126,18 @@ body:has(.ys-landing) .site-header {
   background-repeat: no-repeat;
 }
 
-.ys-dimension-units {
+.ys-dimension-units,
+.ys-dimension-units > div {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
+.ys-dimension-units {
+  justify-content: space-between;
+}
+
 .ys-dimension-units > span {
-  margin-right: 4px;
   color: var(--ys-muted);
   font-size: 0.82rem;
   font-weight: 750;
@@ -5162,30 +5166,79 @@ body:has(.ys-landing) .site-header {
 }
 
 .ys-dimension-input {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 7px 3px;
+  border: 1px solid var(--ys-line);
+  border-radius: 9px;
+  background: white;
+  gap: 3px;
+}
+
+.ys-dimension-input:focus-within {
+  outline: 2px solid var(--ys-ink);
+  outline-offset: 1px;
+}
+
+.ys-dimension-input[data-invalid="true"] {
+  border-color: #b42318;
 }
 
 .ys-dimension-input input {
-  padding-inline: 8px 26px;
-  appearance: auto;
+  appearance: textfield;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
 }
 
-.ys-dimension-input input::-webkit-inner-spin-button {
-  opacity: 1;
+.ys-dimension-input input::-webkit-inner-spin-button,
+.ys-dimension-input input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .ys-dimension-input span {
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  transform: translateY(-50%);
   color: var(--ys-muted);
-  font-size: 0.75rem;
-  pointer-events: none;
+  font-size: 0.85rem;
+  font-weight: 750;
 }
 
-.ys-form-grid input[aria-invalid="true"] {
-  border-color: #b42318;
+.ys-dimension-arrows {
+  display: grid;
+}
+
+.ys-dimension-arrows button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ys-muted);
+  cursor: pointer;
+}
+
+.ys-dimension-arrows button:hover {
+  background: var(--ys-line);
+}
+
+.ys-dimension-arrows button::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.ys-dimension-arrows button:last-child::before {
+  transform: rotate(225deg);
 }
 
 .ys-form-grid .ys-dimension-error,

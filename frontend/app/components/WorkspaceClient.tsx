@@ -709,14 +709,20 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     : "";
   const sourceImage = design?.source_images?.[0] ?? photos[0]?.dataUrl ?? null;
   const conceptHistory = design?.concept_history ?? conceptImage?.concept_history ?? [];
-  const selectedRevision = conceptHistory.find((revision) => revision.revision_id === selectedRevisionId) ?? conceptHistory.at(-1);
+  const selectedRevision = conceptHistory.find((revision) => revision.revision_id === selectedRevisionId)
+    ?? conceptHistory.slice().reverse().find((revision) =>
+      revision.image_data_url || (revision.revision_id === conceptImage?.revision_id && conceptImage.image_data_url),
+    )
+    ?? conceptHistory.at(-1);
   const selectedRevisionIndex = selectedRevision
     ? conceptHistory.findIndex((revision) => revision.revision_id === selectedRevision.revision_id)
     : -1;
-  const displayedConcept = selectedRevision ?? conceptImage;
-  const comparisonImage = selectedRevisionIndex > 0
-    ? conceptHistory[selectedRevisionIndex - 1]?.image_data_url ?? sourceImage
-    : sourceImage;
+  const displayedConcept = selectedRevision && (selectedRevision.image_data_url || selectedRevision.revision_id !== conceptImage?.revision_id)
+    ? selectedRevision
+    : conceptImage ?? selectedRevision;
+  const hasConceptImage = Boolean(displayedConcept?.image_data_url);
+  const previousConceptImage = selectedRevisionIndex > 0 ? conceptHistory[selectedRevisionIndex - 1]?.image_data_url : null;
+  const comparisonImage = previousConceptImage ?? sourceImage;
   const pendingProductUpdate = Boolean(design?.last_product_update && design?.last_revision_request);
   const showingLatestRevision = selectedRevision?.revision_id === conceptHistory.at(-1)?.revision_id;
   const revisionProducts = pendingProductUpdate && showingLatestRevision ? undefined : selectedRevision?.selected_products;
@@ -1096,7 +1102,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       setSessionId(payload.design.session_id);
       setCurrentProjectId(payload.design.project_id);
       setConceptImage(payload.design.concept_image ?? null);
-      setSelectedRevisionId(payload.design.concept_history?.at(-1)?.revision_id ?? payload.design.concept_image?.revision_id ?? "");
+      setSelectedRevisionId("");
       setRoomType(payload.design.room_brief.room_type);
       setWidthInput(String(payload.design.room_brief.width));
       setDepthInput(String(payload.design.room_brief.depth));
@@ -1277,7 +1283,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       const nextConcept = payload.image_data_url ? payload : sourceDesign.concept_image ?? payload;
       const nextHistory = payload.concept_history ?? sourceDesign.concept_history ?? [];
       setConceptImage(nextConcept);
-      setSelectedRevisionId(payload.revision_id ?? nextHistory.at(-1)?.revision_id ?? "");
+      setSelectedRevisionId(payload.revision_id ?? "");
       setDesign({
         ...sourceDesign,
         source_images: photos.length ? photos.slice(0, 2).map((photo) => photo.dataUrl) : sourceDesign.source_images,
@@ -1791,17 +1797,19 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                 <strong>Room dimensions</strong>
                 <div className="ys-dimension-units wide" role="group" aria-labelledby="room-unit-label">
                   <span id="room-unit-label">Select Unit</span>
-                  {units.map((option) => (
-                    <label key={option}>
-                      <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
-                        setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
-                        setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
-                        setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
-                        setUnit(option);
-                      }} />
-                      {option}
-                    </label>
-                  ))}
+                  <div>
+                    {units.map((option) => (
+                      <label key={option}>
+                        <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
+                          setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
+                          setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
+                          setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
+                          setUnit(option);
+                        }} />
+                        {option}
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 {([
                   { field: "depth", label: "Length", value: depthInput, setValue: setDepthInput },
@@ -1813,7 +1821,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                   return (
                     <div key={field} className="ys-dimension-field">
                       <label htmlFor={id}>{label}</label>
-                      <div className="ys-dimension-input">
+                      <div className="ys-dimension-input" data-invalid={Boolean(fieldError)}>
                         <input
                           id={id}
                           type="number"
@@ -1827,6 +1835,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                           }}
                         />
                         <span id={`${id}-unit`}>{unit}</span>
+                        <div className="ys-dimension-arrows">
+                          <button type="button" aria-label={`Increase ${label.toLowerCase()}`} onClick={() => setValue(String(Math.floor(Number(value)) + 1))} />
+                          <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} onClick={() => setValue(String(Math.ceil(Number(value)) - 1))} />
+                        </div>
                       </div>
                       {fieldError && <small id={`${id}-error`} className="ys-dimension-error" role="alert">{fieldError}</small>}
                     </div>
@@ -2042,9 +2054,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
               <div className="concept-heading">
                 <div>
                   <span className="eyebrow">Final visual concept</span>
-                  <h2>{conceptLoading ? "Generating image" : displayedConcept?.mode === "generated" ? selectedRevision?.label ?? "Generated image" : "Image generation brief"}</h2>
+                  <h2>{conceptLoading ? "Generating image" : selectedRevision?.label ?? (hasConceptImage ? "Generated image" : "Room image")}</h2>
                 </div>
-                <span className={displayedConcept?.mode === "generated" && !conceptLoading ? "status hard" : "status soft"}>{conceptLoading ? "Working" : displayedConcept?.mode === "generated" ? "Image ready" : "Prompt ready"}</span>
+                <span className={hasConceptImage && !conceptLoading ? "status hard" : "status soft"}>{conceptLoading ? "Working" : hasConceptImage ? "Image ready" : "Image unavailable"}</span>
               </div>
               {conceptHistory.length ? (
                 <div className="concept-version-toolbar" aria-label="Design version navigation">
@@ -2068,7 +2080,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                   <BeforeAfterSlider
                     beforeSrc={comparisonImage}
                     afterSrc={displayedConcept.image_data_url}
-                    beforeAlt={selectedRevisionIndex > 0 ? "Previous generated design version" : "Uploaded room before redesign"}
+                    beforeAlt={previousConceptImage ? "Previous generated design version" : "Uploaded room before redesign"}
                     afterAlt="Selected generated design version"
                     className="concept-before-after"
                   />
@@ -2098,7 +2110,13 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                     </a>
                   </div>
                 </> : null}
-              {!conceptLoading && displayedConcept && !displayedConcept.image_data_url ? <pre>{displayedConcept.image_prompt}</pre> : null}
+              {!conceptLoading && design && !hasConceptImage ? (
+                <p className="workspace-empty-state">
+                  {displayedConcept?.mode === "generated"
+                    ? "The image for this saved version is unavailable. Use Generate room image to create a new one."
+                    : "A room image is not available yet. Use Generate room image to try again."}
+                </p>
+              ) : null}
               {!conceptLoading && design && displayedConcept?.image_data_url ? (
                 <MarbleWorldPanel
                   key={`${design.design_id}:${displayedConcept.image_data_url}`}

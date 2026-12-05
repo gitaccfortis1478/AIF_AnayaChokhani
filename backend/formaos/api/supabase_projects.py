@@ -26,6 +26,8 @@ def metadata_only(value: Any) -> Any:
 
 def restore_images(metadata: Any, local: Any) -> Any:
     if isinstance(metadata, dict) and isinstance(local, dict):
+        if metadata.get("revision_id") and local.get("revision_id") and metadata["revision_id"] != local["revision_id"]:
+            return metadata
         result = {key: restore_images(value, local.get(key)) for key, value in metadata.items()}
         result.update({
             key: value for key, value in local.items()
@@ -33,7 +35,20 @@ def restore_images(metadata: Any, local: Any) -> Any:
         })
         return result
     if isinstance(metadata, list) and isinstance(local, list):
-        return [restore_images(item, local[index] if index < len(local) else None) for index, item in enumerate(metadata)]
+        local_revisions = {
+            entry["revision_id"]: entry
+            for entry in local
+            if isinstance(entry, dict) and isinstance(entry.get("revision_id"), str)
+        }
+        restored = []
+        for index, item in enumerate(metadata):
+            revision_id = item.get("revision_id") if isinstance(item, dict) else None
+            if isinstance(revision_id, str):
+                match = local_revisions.get(revision_id)
+            else:
+                match = local[index] if index < len(local) else None
+            restored.append(restore_images(item, match))
+        return restored
     if metadata is None and isinstance(local, str) and local.startswith("data:image/"):
         return local
     return metadata

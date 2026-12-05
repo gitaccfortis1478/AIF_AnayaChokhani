@@ -102,6 +102,23 @@ def test_design_round_trip_uses_project_owner(store_for, use_r2):
     assert restore_images(remote, design)["concept_image"]["image_data_url"] == image
 
 
+def test_restore_images_matches_concept_revisions_after_history_changes():
+    image = "data:image/jpeg;base64,cGhvdG8="
+    local = {
+        "concept_image": {"revision_id": "r1", "image_data_url": image},
+        "concept_history": [{"revision_id": "r1", "image_data_url": image}],
+    }
+    metadata = {
+        "concept_image": {"revision_id": "r2"},
+        "concept_history": [{"revision_id": "r2"}, {"revision_id": "r1"}],
+    }
+
+    assert restore_images(metadata, local) == {
+        "concept_image": {"revision_id": "r2"},
+        "concept_history": [{"revision_id": "r2"}, {"revision_id": "r1", "image_data_url": image}],
+    }
+
+
 def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for):
     original = "data:image/png;base64,cGhvdG8="
     r2 = R2ImageStore("https://r2.example.test", "images", "test-key", "test-secret")
