@@ -10,7 +10,7 @@ import { catalogueImageUrl } from "../catalogueImage";
 import { BeforeAfterSlider } from "./BeforeAfterSlider";
 import { MarbleWorldPanel } from "./MarbleWorldPanel";
 import { ZoneGrid, type ZoneGridItem } from "./ZoneGrid";
-import { roomLimits, roomDimensionError, roomDimensionFieldErrors, convertRoomUnit } from "./roomDimensions";
+import { roomDimensionFieldErrors, convertRoomUnit } from "./roomDimensions";
 import { clonePageVaryPathWithNewSearchParams } from "next/dist/client/components/segment-cache/vary-path";
 
 const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "C"] as const;
@@ -654,6 +654,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [openingDraft, setOpeningDraft] = useState(false);
   const draftAction = useRef(false);
   const mounted = useRef(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const productMain = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [activeTab, setActiveTab] = useState<Tab>("shopping");
@@ -674,9 +675,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [warning, setWarning] = useState("");
   const [roomType, setRoomType] = useState("living_room");
   const [unit, setUnit] = useState<Unit>("ft");
-  const [width, setWidth] = useState(14);
-  const [depth, setDepth] = useState(18);
-  const [height, setHeight] = useState(10);
+  const [widthInput, setWidthInput] = useState("14");
+  const [depthInput, setDepthInput] = useState("18");
+  const [heightInput, setHeightInput] = useState("10");
+  const [editingDimension, setEditingDimension] = useState<string | null>(null);
   const [budget, setBudget] = useState(presetBudgetNumber);
   const [budgetInput, setBudgetInput] = useState(String(presetBudgetNumber));
   const [selectedStyles, setSelectedStyles] = useState(["Modern"]);
@@ -689,9 +691,11 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const style = [...selectedStyles, ...selectedPreferences].join(" ");
   const designGoal = `Design my ${roomType.replaceAll("_", " ")} with ${selectedStyles.join(", ")} style.`;
   const message = `Create a saved design with ${selectedPreferences.join(", ")}.`;
-  const dimensionLimits = roomLimits(roomType, unit);
-  const dimensionError = roomDimensionError(roomType, width, depth, unit, height);
+  const width = Number(widthInput) || 0;
+  const depth = Number(depthInput) || 0;
+  const height = Number(heightInput) || 0;
   const dimensionFieldErrors = roomDimensionFieldErrors(roomType, width, depth, unit, height);
+  const dimensionError = Object.values(dimensionFieldErrors).join(" ");
   const dimensionsLabel = `${depth} ${unit} x ${width} ${unit} x ${height} ${unit}`;
   const projectName = `${roomType.replaceAll("_", " ")} - ${selectedStyles.slice(0, 2).join(", ") || "New design"}`;
   const photoNotes = photos.map((photo) => `${photo.name}: ${photo.note}`);
@@ -835,9 +839,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         const preferredUnit = payload.user.preferred_units;
         if (units.includes(preferredUnit)) {
           setUnit(preferredUnit);
-          setWidth(convertRoomUnit(14, "ft", preferredUnit));
-          setDepth(convertRoomUnit(18, "ft", preferredUnit));
-          setHeight(convertRoomUnit(10, "ft", preferredUnit));
+          setWidthInput(String(convertRoomUnit(14, "ft", preferredUnit)));
+          setDepthInput(String(convertRoomUnit(18, "ft", preferredUnit)));
+          setHeightInput(String(convertRoomUnit(10, "ft", preferredUnit)));
         }
         const [localDrafts, remoteDesigns, projectList] = await Promise.all([
           readProjectDrafts<ProjectDraft>(payload.user.id).catch(() => {
@@ -1007,7 +1011,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     });
   }
 
-  async function handlePhotos(files: FileList | null) {
+  async function handlePhotos(files: FileList | File[] | null) {
     const additions = Array.from(files ?? []).slice(0, 4 - photos.length);
     if (!additions.length || draftAction.current) return;
     draftAction.current = true;
@@ -1070,9 +1074,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     setPhotos(saved.photos);
     setRoomType(saved.roomType);
     setUnit(saved.unit);
-    setWidth(saved.width);
-    setDepth(saved.depth);
-    setHeight(saved.height);
+    setWidthInput(saved.width === 0 ? "" : String(saved.width));
+    setDepthInput(saved.depth === 0 ? "" : String(saved.depth));
+    setHeightInput(saved.height === 0 ? "" : String(saved.height));
     setBudget(saved.budget);
     setBudgetInput(saved.budgetInput);
     setSelectedStyles(saved.selectedStyles);
@@ -1095,10 +1099,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       setConceptImage(payload.design.concept_image ?? null);
       setSelectedRevisionId(payload.design.concept_history?.at(-1)?.revision_id ?? payload.design.concept_image?.revision_id ?? "");
       setRoomType(payload.design.room_brief.room_type);
-      setWidth(payload.design.room_brief.width);
-      setDepth(payload.design.room_brief.depth);
+      setWidthInput(String(payload.design.room_brief.width));
+      setDepthInput(String(payload.design.room_brief.depth));
       setUnit(payload.design.room_brief.units);
-      setHeight(payload.design.room_brief.height ?? convertRoomUnit(10, "ft", payload.design.room_brief.units));
+      setHeightInput(String(payload.design.room_brief.height ?? convertRoomUnit(10, "ft", payload.design.room_brief.units)));
       setBudget(payload.design.room_brief.budget_inr);
       setBudgetInput(String(payload.design.room_brief.budget_inr));
       setSelectedStyles(payload.design.room_brief.style_words.length ? payload.design.room_brief.style_words : ["Modern"]);
@@ -1743,63 +1747,99 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
               <div>
                 <h1>Let's get to know your space</h1>
                 <p>Upload photos and add room dimensions.</p>
-                <label className="ys-upload">
-                  <input type="file" accept="image/*,.heic,.heif" multiple disabled={openingDraft} onChange={(event) => {
-                    void handlePhotos(event.target.files);
-                    event.target.value = "";
-                  }} />
-                  <span>Upload photos</span>
-                  <small>Drag and drop or click to browse</small>
-                </label>
+                <input ref={photoInput} type="file" accept="image/*,.heic,.heif" multiple hidden disabled={openingDraft || photos.length >= 4} onChange={(event) => {
+                  void handlePhotos(event.target.files);
+                  event.target.value = "";
+                }} />
+                <button
+                  type="button"
+                  className="ys-upload"
+                  aria-label={photos.length ? "Add more room photos" : "Upload photos"}
+                  disabled={openingDraft || photos.length >= 4}
+                  onClick={() => photoInput.current?.click()}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (openingDraft) return;
+                    const imageFiles = Array.from(event.dataTransfer.files).filter(
+                      (file) => file.type.startsWith("image/") || /\.hei[cf]$/i.test(file.name),
+                    );
+                    void handlePhotos(imageFiles);
+                  }}
+                >
+                  {photos[0] ? (
+                    <img src={photos[0].dataUrl} alt="Uploaded room photo 1" />
+                  ) : (
+                    <span>
+                      <strong>Upload photos</strong>
+                      <small>Drag and drop or click to browse</small>
+                    </span>
+                  )}
+                </button>
                 <div className="ys-photo-strip">
-                  {photos.length ? photos.map((photo, index) => (
-                    <img key={`${photo.name}-${index}`} src={photo.dataUrl} alt={`Uploaded room photo ${index + 1}`} />
-                  )) : (
+                  {photos.slice(1).map((photo, index) => (
+                    <img key={`${photo.name}-${index}`} src={photo.dataUrl} alt={`Uploaded room photo ${index + 2}`} />
+                  ))}
+                  {!photos.length && (
                     <div className="ys-photo-empty">Upload photos of your actual room before generating.</div>
                   )}
-                  <button type="button" onClick={() => document.querySelector<HTMLInputElement>(".ys-upload input")?.click()}>+ Add more</button>
+                  {photos.length < 4 && (
+                    <button type="button" disabled={openingDraft} onClick={() => photoInput.current?.click()}>+ Add more</button>
+                  )}
                 </div>
               </div>
               <div className="ys-form-grid">
                 <strong>Room dimensions</strong>
-                <label className="ys-dimension-field" htmlFor="room-depth">
-                  Length
-                  <div className="ys-dimension-input">
-                    <input id="room-depth" value={depth} type="number" min={dimensionLimits.minSide} max={dimensionLimits.maxSide} step="any" aria-invalid={Boolean(dimensionFieldErrors.depth)} aria-describedby={dimensionFieldErrors.depth ? "room-depth-error" : undefined} onChange={(event) => setDepth(Number(event.target.value))} />
-                    <span>{unit}</span>
-                  </div>
-                  {dimensionFieldErrors.depth ? <small id="room-depth-error" className="ys-dimension-error" role="alert">{dimensionFieldErrors.depth}</small> : null}
-                </label>
-                <label className="ys-dimension-field" htmlFor="room-width">
-                  Width
-                  <div className="ys-dimension-input">
-                    <input id="room-width" value={width} type="number" min={dimensionLimits.minSide} max={dimensionLimits.maxSide} step="any" aria-invalid={Boolean(dimensionFieldErrors.width)} aria-describedby={dimensionFieldErrors.width ? "room-width-error" : undefined} onChange={(event) => setWidth(Number(event.target.value))} />
-                    <span>{unit}</span>
-                  </div>
-                  {dimensionFieldErrors.width ? <small id="room-width-error" className="ys-dimension-error" role="alert">{dimensionFieldErrors.width}</small> : null}
-                </label>
-                <label className="ys-dimension-field" htmlFor="room-height">
-                  Height
-                  <div className="ys-dimension-input">
-                    <input id="room-height" value={height} type="number" min={dimensionLimits.minHeight} step="any" aria-invalid={Boolean(dimensionFieldErrors.height)} aria-describedby={dimensionFieldErrors.height ? "room-height-error" : undefined} onChange={(event) => setHeight(Number(event.target.value))} />
-                    <span>{unit}</span>
-                  </div>
-                  {dimensionFieldErrors.height ? <small id="room-height-error" className="ys-dimension-error" role="alert">{dimensionFieldErrors.height}</small> : null}
-                </label>
-                <label>
-                  Units
-                  <select value={unit} onChange={(event) => {
-                    const next = event.target.value as Unit;
-                    setWidth(convertRoomUnit(width, unit, next));
-                    setDepth(convertRoomUnit(depth, unit, next));
-                    setHeight(convertRoomUnit(height, unit, next));
-                    setUnit(next);
-                  }}>
+                <fieldset className="ys-dimension-units wide">
+                  <legend>Select unit</legend>
+                  <div>
                     {units.map((option) => (
-                      <option key={option} value={option}>{option}</option>
+                      <label key={option}>
+                        <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
+                          setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
+                          setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
+                          setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
+                          setUnit(option);
+                        }} />
+                        {option}
+                      </label>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
+                {([
+                  { field: "depth", label: "Length", value: depthInput, setValue: setDepthInput },
+                  { field: "width", label: "Width", value: widthInput, setValue: setWidthInput },
+                  { field: "height", label: "Height", value: heightInput, setValue: setHeightInput },
+                ] as const).map(({ field, label, value, setValue }) => {
+                  const id = `room-${field}`;
+                  const fieldError = editingDimension === field ? undefined : dimensionFieldErrors[field];
+                  return (
+                    <div key={field} className="ys-dimension-field">
+                      <label htmlFor={id}>{label}</label>
+                      <input
+                        id={id}
+                        type="text"
+                        inputMode="decimal"
+                        value={value}
+                        aria-invalid={Boolean(fieldError)}
+                        aria-describedby={fieldError ? `${id}-error` : undefined}
+                        onFocus={() => setEditingDimension(field)}
+                        onChange={(event) => {
+                          const next = event.target.value.replace(",", ".");
+                          if (/^\d*(?:\.\d*)?$/.test(next) && (next === "." || Number.isFinite(Number(next)))) {
+                            setValue(next.replace(/^0+(?=\d)/, ""));
+                          }
+                        }}
+                        onBlur={() => {
+                          setEditingDimension(null);
+                          if (value === ".") setValue("");
+                          else if (value.endsWith(".")) setValue(value.slice(0, -1));
+                        }}
+                      />
+                      {fieldError && <small id={`${id}-error`} className="ys-dimension-error" role="alert">{fieldError}</small>}
+                    </div>
+                  );
+                })}
                 <label className="wide">
                   Room type
                   <select value={roomType} onChange={(event) => setRoomType(event.target.value)}>

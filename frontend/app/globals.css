@@ -5009,24 +5009,35 @@ body:has(.ys-landing) .site-header {
 
 .ys-upload {
   display: grid;
-  min-height: 260px;
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 260px;
   margin-top: 30px;
   place-items: center;
   border: 1px dashed #d9cfc5;
   border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
   background: white;
+  color: var(--ys-ink);
   cursor: pointer;
 }
 
-.ys-upload input {
-  display: none;
+.ys-upload:disabled {
+  cursor: default;
 }
 
-.ys-upload span {
-  font-weight: 800;
+.ys-upload img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 
 .ys-upload small {
+  display: block;
+  margin-top: 6px;
   color: var(--ys-muted);
 }
 
@@ -5046,6 +5057,7 @@ body:has(.ys-landing) .site-header {
 }
 
 .ys-photo-empty {
+  grid-column: span 3;
   display: grid;
   min-height: 88px;
   place-items: center;
@@ -5060,6 +5072,8 @@ body:has(.ys-landing) .site-header {
 }
 
 .ys-photo-strip button {
+  min-height: 44px;
+  padding: 8px;
   border: 1px solid var(--ys-line);
   border-radius: 8px;
   background: white;
@@ -5068,8 +5082,8 @@ body:has(.ys-landing) .site-header {
 
 .ys-form-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 12px;
   align-content: start;
 }
 
@@ -5080,7 +5094,6 @@ body:has(.ys-landing) .site-header {
 
 .ys-form-grid label {
   min-width: 0;
-  position: relative;
   display: grid;
   gap: 8px;
   color: var(--ys-muted);
@@ -5088,7 +5101,7 @@ body:has(.ys-landing) .site-header {
   font-weight: 750;
 }
 
-.ys-form-grid input,
+.ys-dimension-field input,
 .ys-form-grid select,
 .studio-action-row input {
   box-sizing: border-box;
@@ -5103,33 +5116,61 @@ body:has(.ys-landing) .site-header {
   font-weight: 700;
 }
 
-.ys-form-grid label span {
-  position: absolute;
-  right: 12px;
-  bottom: 14px;
+.ys-form-grid select {
+  appearance: none;
+  padding-inline: 18px 44px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 20px center, right 15px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.ys-dimension-units {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ys-dimension-units legend {
+  margin-bottom: 8px;
+  padding: 0;
   color: var(--ys-muted);
+  font-size: 0.82rem;
+  font-weight: 750;
 }
 
+.ys-dimension-units > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
-.ys-form-grid .ys-dimension-field {
+.ys-dimension-units label {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--ys-line);
+  border-radius: 9px;
+  background: white;
+  cursor: pointer;
+}
+
+.ys-dimension-units input {
+  margin: 0;
+}
+
+.ys-dimension-field {
+  display: grid;
   align-content: start;
-}
-
-.ys-dimension-input {
-  position: relative;
+  gap: 8px;
   min-width: 0;
 }
 
-.ys-dimension-input input {
-  padding-right: 64px;
-}
-
-.ys-form-grid .ys-dimension-input span {
-  top: 50%;
-  right: 34px;
-  bottom: auto;
-  transform: translateY(-50%);
-  pointer-events: none;
+.ys-dimension-field input {
+  padding-inline: 10px;
 }
 
 .ys-form-grid input[aria-invalid="true"] {
@@ -6565,10 +6606,8 @@ body:has(.ys-landing) .site-header {
   .ys-four-steps > div,
   .ys-style-preview-grid,
   .ys-feature-list,
-  .ys-form-grid,
   .ys-style-grid,
   .ys-pref-grid,
-  .ys-photo-strip,
   .ys-project-grid,
   .ys-vastu-row,
   .ys-results-card .product-collage {
