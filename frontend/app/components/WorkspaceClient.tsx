@@ -1130,7 +1130,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   }
 
   function capitalizeFirstLetter(val: string) {
-      return String(val).charAt(0).toUpperCase() + String(val).slice(1);
+    return String(val).charAt(0).toUpperCase() + String(val).slice(1);
   }
 
   async function createNewSessionAndSendMessage() {
@@ -1169,7 +1169,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
 
       console.log("sessionPayload");
       console.log(sessionPayload);
-      
+
       const chatResponse = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1179,7 +1179,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           max_retries: 2,
         }),
       });
-      
+
       setProgress("grounding");
       const chatPayload = await parseResponse(chatResponse);
 
@@ -1509,8 +1509,8 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         payload.design.last_product_update || refreshRequested
           ? "I am updating the matching catalogue furniture first, then synchronizing the room image and shopping list."
           : revisionMode === "variation"
-          ? "I am creating a visibly different design alternative while keeping this room's architecture and viewpoint fixed."
-          : "I am applying only that revision to the current room image. The room shell and approved shopping list will stay fixed.",
+            ? "I am creating a visibly different design alternative while keeping this room's architecture and viewpoint fixed."
+            : "I am applying only that revision to the current room image. The room shell and approved shopping list will stay fixed.",
       );
       const imagePayload = await generateConcept(payload.design, trimmedMessage, baseRevisionId, revisionMode);
       setProgress(payload.design?.status === "failed" ? "failed" : "passed");
@@ -1718,615 +1718,656 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         </aside>
 
         <div className="ys-product-main" ref={productMain} tabIndex={-1}>
-      {draftError ? <p className="workspace-error" role="alert">{draftError}</p> : null}
-      {routeError ? (
-        <section className="ys-wizard-card">
-          <h1>Could not open this project</h1>
-          <p role="alert">{routeError}</p>
-          <Link href="/workspace">Back to workspace</Link>
-        </section>
-      ) : <>
-      <div className="ys-stepper" aria-label="Design intake progress">
-        {wizardSteps.map((label, index) => (
-          <button key={label} type="button" disabled={index > step} className={index === step ? "active" : index < step ? "done" : ""} onClick={() => { if (index <= step) setStep(index); }}>
-            <span>{index + 1}</span>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="ys-progress-markers" aria-hidden="true">
-        {progressStates.map((state) => (
-          <span key={state}>{state}</span>
-        ))}
-        <span>Versioned concept history</span>
-        <span>Design workspace tabs</span>
-        <span>Shopping list</span>
-        <span>Empty design state</span>
-      </div>
-
-      {step < 5 ? (
-        <form className="ys-wizard-card" noValidate={step === 0} onSubmit={nextStep}>
-          {step === 0 ? (
-            <section className="ys-step-layout">
-              <div>
-                <h1>Let's get to know your space</h1>
-                <p>Upload photos and add room dimensions.</p>
-                <input ref={photoInput} type="file" accept="image/*,.heic,.heif" multiple hidden disabled={openingDraft || photos.length >= 4} onChange={(event) => {
-                  void handlePhotos(event.target.files);
-                  event.target.value = "";
-                }} />
-                <button
-                  type="button"
-                  className="ys-upload"
-                  aria-label={photos.length ? "Add more room photos" : "Upload photos"}
-                  disabled={openingDraft || photos.length >= 4}
-                  onClick={() => photoInput.current?.click()}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    if (openingDraft) return;
-                    const imageFiles = Array.from(event.dataTransfer.files).filter(
-                      (file) => file.type.startsWith("image/") || /\.hei[cf]$/i.test(file.name),
-                    );
-                    void handlePhotos(imageFiles);
-                  }}
-                >
-                  {photos[0] ? (
-                    <img src={photos[0].dataUrl} alt="Uploaded room photo 1" />
-                  ) : (
-                    <span>
-                      <strong>Upload photos</strong>
-                      <small>Drag and drop or click to browse</small>
-                    </span>
-                  )}
+          {draftError ? <p className="workspace-error" role="alert">{draftError}</p> : null}
+          {routeError ? (
+            <section className="ys-wizard-card">
+              <h1>Could not open this project</h1>
+              <p role="alert">{routeError}</p>
+              <Link href="/workspace">Back to workspace</Link>
+            </section>
+          ) : <>
+            <div className="ys-stepper" aria-label="Design intake progress">
+              {wizardSteps.map((label, index) => (
+                <button key={label} type="button" disabled={index > step} className={index === step ? "active" : index < step ? "done" : ""} onClick={() => { if (index <= step) setStep(index); }}>
+                  <span>{index + 1}</span>
+                  {label}
                 </button>
-                <div className="ys-photo-strip">
-                  {photos.slice(1).map((photo, index) => (
-                    <img key={`${photo.name}-${index}`} src={photo.dataUrl} alt={`Uploaded room photo ${index + 2}`} />
-                  ))}
-                  {!photos.length && (
-                    <div className="ys-photo-empty">Upload photos of your actual room before generating.</div>
-                  )}
-                  {photos.length < 4 && (
-                    <button type="button" disabled={openingDraft} onClick={() => photoInput.current?.click()}>+ Add more</button>
-                  )}
-                </div>
-              </div>
-              <div className="ys-form-grid">
-                <strong>Room dimensions</strong>
-                <div className="ys-dimension-units wide" role="group" aria-labelledby="room-unit-label">
-                  <span id="room-unit-label">Select Unit</span>
-                  <div>
-                    {units.map((option) => (
-                      <label key={option}>
-                        <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
-                          setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
-                          setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
-                          setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
-                          setUnit(option);
-                        }} />
-                        {option}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                {([
-                  { field: "depth", label: "Length", value: depthInput, setValue: setDepthInput },
-                  { field: "width", label: "Width", value: widthInput, setValue: setWidthInput },
-                  { field: "height", label: "Height", value: heightInput, setValue: setHeightInput },
-                ] as const).map(({ field, label, value, setValue }) => {
-                  const id = `room-${field}`;
-                  const fieldError = dimensionFieldErrors[field];
-                  return (
-                    <div key={field} className="ys-dimension-field">
-                      <label htmlFor={id}>{label}</label>
-                      <div className="ys-dimension-input" data-invalid={Boolean(fieldError)}>
-                        <input
-                          id={id}
-                          type="number"
-                          step={1}
-                          value={value}
-                          aria-invalid={Boolean(fieldError)}
-                          aria-describedby={fieldError ? `${id}-unit ${id}-error` : `${id}-unit`}
-                          onChange={(event) => {
-                            const next = event.target.value;
-                            setValue(next.replace(/^0+(?=\d)/, ""));
-                          }}
-                        />
-                        <span id={`${id}-unit`}>{unit}</span>
-                        <div className="ys-dimension-arrows">
-                          <button type="button" aria-label={`Increase ${label.toLowerCase()}`} onClick={() => setValue(String(Math.floor(Number(value)) + 1))} />
-                          <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} onClick={() => setValue(String(Math.ceil(Number(value)) - 1))} />
+              ))}
+            </div>
+
+            <div className="ys-progress-markers" aria-hidden="true">
+              {progressStates.map((state) => (
+                <span key={state}>{state}</span>
+              ))}
+              <span>Versioned concept history</span>
+              <span>Design workspace tabs</span>
+              <span>Shopping list</span>
+              <span>Empty design state</span>
+            </div>
+
+            {step < 5 ? (
+              <form className="ys-wizard-card" noValidate={step === 0} onSubmit={nextStep}>
+                {step === 0 ? (
+                  <section className="ys-step-layout">
+                    <div>
+                      <h1>Let's get to know your space</h1>
+                      <p>Upload photos and add room dimensions.</p>
+                      <input ref={photoInput} type="file" accept="image/*,.heic,.heif" multiple hidden disabled={openingDraft || photos.length >= 4} onChange={(event) => {
+                        void handlePhotos(event.target.files);
+                        event.target.value = "";
+                      }} />
+                      <button
+                        type="button"
+                        className="ys-upload"
+                        aria-label={photos.length ? "Add more room photos" : "Upload photos"}
+                        disabled={openingDraft || photos.length >= 4}
+                        onClick={() => photoInput.current?.click()}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (openingDraft) return;
+                          const imageFiles = Array.from(event.dataTransfer.files).filter(
+                            (file) => file.type.startsWith("image/") || /\.hei[cf]$/i.test(file.name),
+                          );
+                          void handlePhotos(imageFiles);
+                        }}
+                      >
+                        {photos[0] ? (
+                          <img src={photos[0].dataUrl} alt="Uploaded room photo 1" />
+                        ) : (
+                          <span>
+                            <strong>Upload photos</strong>
+                            <small>Drag and drop or click to browse</small>
+                          </span>
+                        )}
+                      </button>
+                      <div className="ys-photo-strip">
+                        {photos.slice(1).map((photo, index) => (
+                          <img key={`${photo.name}-${index}`} src={photo.dataUrl} alt={`Uploaded room photo ${index + 2}`} />
+                        ))}
+                        {!photos.length && (
+                          <div className="ys-photo-empty">Upload photos of your actual room before generating.</div>
+                        )}
+                        {photos.length < 4 && (
+                          <button type="button" disabled={openingDraft} onClick={() => photoInput.current?.click()}>+ Add more</button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="ys-form-grid">
+                      <strong>Room dimensions</strong>
+                      <div className="ys-dimension-units wide" role="group" aria-labelledby="room-unit-label">
+                        <span id="room-unit-label">Select Unit</span>
+                        <div>
+                          {units.map((option) => (
+                            <label key={option}>
+                              <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
+                                setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
+                                setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
+                                setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
+                                setUnit(option);
+                              }} />
+                              {option}
+                            </label>
+                          ))}
                         </div>
                       </div>
-                      {fieldError && <small id={`${id}-error`} className="ys-dimension-error" role="alert">{fieldError}</small>}
+                      {([
+                        { field: "depth", label: "Length", value: depthInput, setValue: setDepthInput },
+                        { field: "width", label: "Width", value: widthInput, setValue: setWidthInput },
+                        { field: "height", label: "Height", value: heightInput, setValue: setHeightInput },
+                      ] as const).map(({ field, label, value, setValue }) => {
+                        const id = `room-${field}`;
+                        const fieldError = dimensionFieldErrors[field];
+                        return (
+                          <div key={field} className="flex min-w-0 flex-col gap-1.5">
+                            <label htmlFor={id} className="text-[13px] font-semibold tracking-wide text-slate-600">
+                              {label}
+                            </label>
+
+                            <div
+                              data-invalid={Boolean(fieldError)}
+                              className={`flex h-12 items-center rounded-xl border bg-white pl-4 pr-1.5 shadow-sm transition
+        focus-within:ring-4
+        ${fieldError
+                                  ? "border-red-500 focus-within:ring-red-100"
+                                  : "border-slate-200 hover:border-slate-300 focus-within:border-emerald-600 focus-within:ring-emerald-600/15"}`}
+                            >
+                              <input
+                                id={id}
+                                type="number"
+                                step={1}
+                                value={value}
+                                style={{ width: `${Math.max(String(value).length, 1)}ch` }}
+                                aria-invalid={Boolean(fieldError)}
+                                aria-describedby={fieldError ? `${id}-unit ${id}-error` : `${id}-unit`}
+                                onChange={(event) => setValue(event.target.value.replace(/^0+(?=\d)/, ""))}
+                                className="min-w-[1ch] max-w-full border-0 bg-transparent p-0 font-mono text-lg font-semibold
+          tabular-nums text-slate-900 outline-none ring-0 focus:ring-0
+          [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              />
+                              <span id={`${id}-unit`} className="ml-1 select-none font-sans text-sm font-medium text-slate-400">
+                                {unit}
+                              </span>
+
+                              <div className="ml-auto flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  aria-label={`Decrease ${label.toLowerCase()}`}
+                                  onClick={() => setValue(String(Math.max(Math.ceil(Number(value)) - 1, 0)))}
+                                  className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500 transition
+                                  hover:bg-slate-200 hover:text-slate-900 active:scale-95
+                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                >
+                                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                                    <path d="M3.5 8h9" />
+                                  </svg>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Increase ${label.toLowerCase()}`}
+                                  onClick={() => setValue(String(Math.floor(Number(value)) + 1))}
+                                  className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500 transition
+                                  hover:bg-slate-200 hover:text-slate-900 active:scale-95
+                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                >
+                                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                                    <path d="M3.5 8h9M8 3.5v9" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </div>
+
+                            {fieldError && (
+                              <small id={`${id}-error`} role="alert" className="text-xs font-medium leading-snug text-red-600 [overflow-wrap:anywhere]">
+                                {fieldError}
+                              </small>
+                            )}
+                          </div>
+                        );
+                      })}
+                      <label className="wide">
+                        Room type
+                        <select value={roomType} onChange={(event) => setRoomType(event.target.value)}>
+                          <option value="living_room">Living room</option>
+                          <option value="bedroom">Master bedroom</option>
+                          <option value="study">Home office</option>
+                          <option value="kitchen">Kitchen</option>
+                          <option value="bathroom">Bathroom</option>
+                          <option value="dining_room">Dining room</option>
+                        </select>
+                      </label>
                     </div>
-                  );
-                })}
-                <label className="wide">
-                  Room type
-                  <select value={roomType} onChange={(event) => setRoomType(event.target.value)}>
-                    <option value="living_room">Living room</option>
-                    <option value="bedroom">Master bedroom</option>
-                    <option value="study">Home office</option>
-                    <option value="kitchen">Kitchen</option>
-                    <option value="bathroom">Bathroom</option>
-                    <option value="dining_room">Dining room</option>
-                  </select>
-                </label>
-              </div>
-            </section>
-          ) : null}
+                  </section>
+                ) : null}
 
-          {step === 1 ? (
-            <section>
-              <h1>What's your style?</h1>
-              <p>Choose up to 3 styles you love.</p>
-              <div className="ys-style-grid">
-                {styleCards.map((styleCard) => (
-                  <button key={styleCard.label} type="button" className={selectedStyles.includes(styleCard.label) ? "selected" : ""} onClick={() => toggleOption(styleCard.label, selectedStyles, setSelectedStyles, 3)}>
-                    <img src={styleCard.imageSrc} alt={`${styleCard.label} interior style`} />
-                    <span>{styleCard.label}</span>
-                    <small>{styleCard.cues}</small>
-                    <span className="ys-style-swatches" aria-label={`${styleCard.label} colour palette`}>
-                      {styleCard.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="ys-selected-palette" aria-label="Selected design colour direction">
-                <strong>{leadStylePalette?.label ?? "Selected"} lead palette</strong>
-                <div>
-                  {(leadStylePalette?.palette ?? []).map((colour, index) => (
-                    <span key={`${colour.hex}-${index}`}><i style={{ backgroundColor: colour.hex }} /><small>{colour.name}</small></span>
-                  ))}
+                {step === 1 ? (
+                  <section>
+                    <h1>What's your style?</h1>
+                    <p>Choose up to 3 styles you love.</p>
+                    <div className="ys-style-grid">
+                      {styleCards.map((styleCard) => (
+                        <button key={styleCard.label} type="button" className={selectedStyles.includes(styleCard.label) ? "selected" : ""} onClick={() => toggleOption(styleCard.label, selectedStyles, setSelectedStyles, 3)}>
+                          <img src={styleCard.imageSrc} alt={`${styleCard.label} interior style`} />
+                          <span>{styleCard.label}</span>
+                          <small>{styleCard.cues}</small>
+                          <span className="ys-style-swatches" aria-label={`${styleCard.label} colour palette`}>
+                            {styleCard.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="ys-selected-palette" aria-label="Selected design colour direction">
+                      <strong>{leadStylePalette?.label ?? "Selected"} lead palette</strong>
+                      <div>
+                        {(leadStylePalette?.palette ?? []).map((colour, index) => (
+                          <span key={`${colour.hex}-${index}`}><i style={{ backgroundColor: colour.hex }} /><small>{colour.name}</small></span>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {step === 2 ? (
+                  <section>
+                    <h1>What matters most to you?</h1>
+                    <p>Select your preferences.</p>
+                    <div className="ys-pref-grid">
+                      {preferenceOptions.map((option) => (
+                        <button key={option} type="button" className={selectedPreferences.includes(option) ? "selected" : ""} onClick={() => toggleOption(option, selectedPreferences, setSelectedPreferences)}>
+                          <span>{option.slice(0, 2)}</span>
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+
+                {step === 3 ? (
+                  <section className="ys-vastu-step">
+                    <div className="vastu-disclaimer">
+                      Note: YourSpace treats Vastu as opt-in traditional guidance only.
+                      It is not a scientific guarantee, architectural certification, safety review, legal advice, or a promise of any outcome.
+                      We do not apply these rules unless the user explicitly enables Vastu guidance in the room brief.
+                    </div>
+                    <div className="ys-vastu-step-heading">
+                      <div className="eyebrow-container"><span className="eyebrow">Placement intelligence</span><h1 style={{ marginBottom: '0px' }}>Design with Vastu guidance?</h1><p>Set the room orientation used for furniture placement and the final Vastu score.</p></div>
+                      <label className="ys-vastu-toggle">
+                        <input type="checkbox" checked={vastuEnabled} onChange={(event) => setVastuEnabled(event.target.checked)} />
+                        <span aria-hidden="true" />
+                        <strong>{vastuEnabled ? "Vastu on" : "Vastu off"}</strong>
+                      </label>
+                    </div>
+                    <div className={vastuEnabled ? "ys-vastu-config" : "ys-vastu-config disabled"}>
+                      <div>
+                        <strong>Main door direction</strong>
+                        <p>Select where the room entrance sits.</p>
+                        <div className="ys-direction-grid" aria-label="Main door direction">
+                          {["NW", "N", "NE", "W", "C", "E", "SW", "S", "SE"].map((direction) => (
+                            <button key={direction} type="button" disabled={!vastuEnabled || direction === "C"} className={mainDoor === direction ? "selected" : ""} onClick={() => setMainDoor(direction as Direction)}>{direction === "C" ? "Center" : direction}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="ys-vastu-principles">
+                        <strong>Placement priorities</strong>
+                        <div><span>NE</span><p><b>Light & calm</b>Natural light, plants, and open visual space.</p></div>
+                        <div><span>SW</span><p><b>Stability</b>Heavy storage and anchored furniture.</p></div>
+                        <div><span>C</span><p><b>Clear center</b>Unblocked circulation through the room.</p></div>
+                        <label>North reference<select disabled={!vastuEnabled} value={compass} onChange={(event) => setCompass(event.target.value as Direction)}>{directions.filter((direction) => direction !== "C").map((direction) => <option key={direction} value={direction}>{direction}</option>)}</select></label>
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {step === 4 ? (
+                  <section className="ys-budget-step">
+                    <h1>What's your budget?</h1>
+                    <p>Set your comfortable budget range.</p>
+                    <label className="ys-budget-input-wrap">
+                      <span>INR</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={MIN_BUDGET}
+                        max={MAX_BUDGET}
+                        step={1000}
+                        value={budgetInput}
+                        onChange={(event) => updateBudgetInput(event.target.value)}
+                        onBlur={commitBudgetInput}
+                        aria-label="Interior design budget in Indian rupees"
+                      />
+                    </label>
+                    <div className="ys-budget-value" aria-live="polite">{formatCurrency(budget)}</div>
+                    <input
+                      type="range"
+                      min={MIN_BUDGET}
+                      max={MAX_BUDGET}
+                      step={BUDGET_STEP}
+                      value={budget}
+                      onChange={(event) => updateBudgetFromSlider(Number(event.target.value))}
+                      aria-label="Budget slider"
+                    />
+                    <div className="ys-range-labels">
+                      <span>{formatCurrency(MIN_BUDGET)}</span>
+                      <span>{formatCurrency(MAX_BUDGET)}</span>
+                    </div>
+                    <p className="ys-hint">We'll recommend furniture items that fit your budget.</p>
+                  </section>
+                ) : null}
+
+                <div className="ys-wizard-actions">
+                  {step > 0 ? <button className="secondary-button" type="button" onClick={previousStep}>Back</button> : <span />}
+                  <button className="primary-button" type="submit" disabled={openingDraft || Boolean(dimensionError)}>Next</button>
                 </div>
-              </div>
-            </section>
-          ) : null}
-
-          {step === 2 ? (
-            <section>
-              <h1>What matters most to you?</h1>
-              <p>Select your preferences.</p>
-              <div className="ys-pref-grid">
-                {preferenceOptions.map((option) => (
-                  <button key={option} type="button" className={selectedPreferences.includes(option) ? "selected" : ""} onClick={() => toggleOption(option, selectedPreferences, setSelectedPreferences)}>
-                    <span>{option.slice(0, 2)}</span>
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {step === 3 ? (
-            <section className="ys-vastu-step">
-              <div className="vastu-disclaimer">
-                Note: YourSpace treats Vastu as opt-in traditional guidance only. 
-                It is not a scientific guarantee, architectural certification, safety review, legal advice, or a promise of any outcome. 
-                We do not apply these rules unless the user explicitly enables Vastu guidance in the room brief.
-              </div>
-              <div className="ys-vastu-step-heading">
-                <div className="eyebrow-container"><span className="eyebrow">Placement intelligence</span><h1 style={{marginBottom: '0px'}}>Design with Vastu guidance?</h1><p>Set the room orientation used for furniture placement and the final Vastu score.</p></div>
-                <label className="ys-vastu-toggle">
-                  <input type="checkbox" checked={vastuEnabled} onChange={(event) => setVastuEnabled(event.target.checked)} />
-                  <span aria-hidden="true" />
-                  <strong>{vastuEnabled ? "Vastu on" : "Vastu off"}</strong>
-                </label>
-              </div>
-              <div className={vastuEnabled ? "ys-vastu-config" : "ys-vastu-config disabled"}>
-                <div>
-                  <strong>Main door direction</strong>
-                  <p>Select where the room entrance sits.</p>
-                  <div className="ys-direction-grid" aria-label="Main door direction">
-                    {["NW", "N", "NE", "W", "C", "E", "SW", "S", "SE"].map((direction) => (
-                      <button key={direction} type="button" disabled={!vastuEnabled || direction === "C"} className={mainDoor === direction ? "selected" : ""} onClick={() => setMainDoor(direction as Direction)}>{direction === "C" ? "Center" : direction}</button>
+              </form>
+            ) : (
+              <section className="ys-review-grid">
+                <div className="ys-review-card">
+                  <h1>Almost there!</h1>
+                  <p>Review your details before we design.</p>
+                  <dl>
+                    <div><dt>Room type</dt><dd>{roomType.replaceAll("_", " ")}</dd></div>
+                    <div><dt>Dimensions</dt><dd>{dimensionsLabel}</dd></div>
+                    <div><dt>Style</dt><dd>{selectedStyles.join(", ")}</dd></div>
+                    <div className="ys-review-palette"><dt>Palette</dt><dd>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</dd></div>
+                    <div><dt>Preferences</dt><dd>{selectedPreferences.join(", ")}</dd></div>
+                    <div><dt>Vastu</dt><dd>{vastuEnabled ? `Enabled · door ${mainDoor} · compass ${compass}` : "Not requested"}</dd></div>
+                    <div><dt>Budget</dt><dd>{formatCurrency(budget)}</dd></div>
+                  </dl>
+                  <div className="ys-wizard-actions">
+                    <button className="secondary-button" type="button" onClick={previousStep}>Back</button>
+                    <button className="primary-button" type="button" onClick={startDesign} disabled={loading || Boolean(dimensionError)}>
+                      {loading ? "Generating..." : design ? displayedConcept?.image_data_url ? "Regenerate selected version" : "Generate room image" : "Generate designs"}
+                    </button>
+                  </div>
+                  {error ? <div className="workspace-error" role="alert">{error}</div> : null}
+                  {warning ? <div className="workspace-warning" role="alert">
+                    {warning.split('\n').map((line, index) => (
+                      <span key={index}>
+                        {line}
+                        <br />
+                      </span>
                     ))}
+                  </div> : null}
+                </div>
+
+                <div className="ys-chat-card" aria-label="Project chat">
+                  <div className="ys-projects-heading">
+                    <h2>Project Chat</h2>
+                    <span>{projectName}</span>
+                  </div>
+                  <div className="ys-chat-thread">
+                    {activeProjectMessages.length ? activeProjectMessages.map((chatMessage) => (
+                      <article key={chatMessage.id} className={chatMessage.role === "user" ? "ys-chat-message user" : "ys-chat-message assistant"}>
+                        <span>{chatMessage.role === "user" ? "You" : "YourSpace"}</span>
+                        <p>{chatMessage.text}</p>
+                      </article>
+                    )) : (
+                      <div className="ys-chat-empty">This project has its own chat. Generate a design or load a saved project to start.</div>
+                    )}
+                    {conceptLoading ? (
+                      <article className="ys-chat-message assistant ys-chat-generating" aria-label="Image generation in progress">
+                        <span>YourSpace</span>
+                        <div className="ys-chat-generation-preview" aria-hidden="true"><i /><i /><i /></div>
+                        <p>{progress === "revising" ? "Applying your revision while preserving this room and its approved items." : "Generating the room design from your photo and approved shopping list."}</p>
+                      </article>
+                    ) : null}
                   </div>
                 </div>
-                <div className="ys-vastu-principles">
-                  <strong>Placement priorities</strong>
-                  <div><span>NE</span><p><b>Light & calm</b>Natural light, plants, and open visual space.</p></div>
-                  <div><span>SW</span><p><b>Stability</b>Heavy storage and anchored furniture.</p></div>
-                  <div><span>C</span><p><b>Clear center</b>Unblocked circulation through the room.</p></div>
-                  <label>North reference<select disabled={!vastuEnabled} value={compass} onChange={(event) => setCompass(event.target.value as Direction)}>{directions.filter((direction) => direction !== "C").map((direction) => <option key={direction} value={direction}>{direction}</option>)}</select></label>
-                </div>
-              </div>
-            </section>
-          ) : null}
 
-          {step === 4 ? (
-            <section className="ys-budget-step">
-              <h1>What's your budget?</h1>
-              <p>Set your comfortable budget range.</p>
-              <label className="ys-budget-input-wrap">
-                <span>INR</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={MIN_BUDGET}
-                  max={MAX_BUDGET}
-                  step={1000}
-                  value={budgetInput}
-                  onChange={(event) => updateBudgetInput(event.target.value)}
-                  onBlur={commitBudgetInput}
-                  aria-label="Interior design budget in Indian rupees"
-                />
-              </label>
-              <div className="ys-budget-value" aria-live="polite">{formatCurrency(budget)}</div>
-              <input
-                type="range"
-                min={MIN_BUDGET}
-                max={MAX_BUDGET}
-                step={BUDGET_STEP}
-                value={budget}
-                onChange={(event) => updateBudgetFromSlider(Number(event.target.value))}
-                aria-label="Budget slider"
-              />
-              <div className="ys-range-labels">
-                <span>{formatCurrency(MIN_BUDGET)}</span>
-                <span>{formatCurrency(MAX_BUDGET)}</span>
-              </div>
-              <p className="ys-hint">We'll recommend furniture items that fit your budget.</p>
-            </section>
-          ) : null}
-
-          <div className="ys-wizard-actions">
-            {step > 0 ? <button className="secondary-button" type="button" onClick={previousStep}>Back</button> : <span />}
-            <button className="primary-button" type="submit" disabled={openingDraft || Boolean(dimensionError)}>Next</button>
-          </div>
-        </form>
-      ) : (
-        <section className="ys-review-grid">
-          <div className="ys-review-card">
-            <h1>Almost there!</h1>
-            <p>Review your details before we design.</p>
-            <dl>
-              <div><dt>Room type</dt><dd>{roomType.replaceAll("_", " ")}</dd></div>
-              <div><dt>Dimensions</dt><dd>{dimensionsLabel}</dd></div>
-              <div><dt>Style</dt><dd>{selectedStyles.join(", ")}</dd></div>
-              <div className="ys-review-palette"><dt>Palette</dt><dd>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</dd></div>
-              <div><dt>Preferences</dt><dd>{selectedPreferences.join(", ")}</dd></div>
-              <div><dt>Vastu</dt><dd>{vastuEnabled ? `Enabled · door ${mainDoor} · compass ${compass}` : "Not requested"}</dd></div>
-              <div><dt>Budget</dt><dd>{formatCurrency(budget)}</dd></div>
-            </dl>
-            <div className="ys-wizard-actions">
-              <button className="secondary-button" type="button" onClick={previousStep}>Back</button>
-              <button className="primary-button" type="button" onClick={startDesign} disabled={loading || Boolean(dimensionError)}>
-                {loading ? "Generating..." : design ? displayedConcept?.image_data_url ? "Regenerate selected version" : "Generate room image" : "Generate designs"}
-              </button>
-            </div>
-            {error ? <div className="workspace-error" role="alert">{error}</div> : null}
-            {warning ? <div className="workspace-warning" role="alert">
-              {warning.split('\n').map((line, index) => (
-                <span key={index}>
-                  {line}
-                  <br />
-                </span>
-              ))}
-            </div> : null}
-          </div>
-
-          <div className="ys-chat-card" aria-label="Project chat">
-            <div className="ys-projects-heading">
-              <h2>Project Chat</h2>
-              <span>{projectName}</span>
-            </div>
-            <div className="ys-chat-thread">
-              {activeProjectMessages.length ? activeProjectMessages.map((chatMessage) => (
-                <article key={chatMessage.id} className={chatMessage.role === "user" ? "ys-chat-message user" : "ys-chat-message assistant"}>
-                  <span>{chatMessage.role === "user" ? "You" : "YourSpace"}</span>
-                  <p>{chatMessage.text}</p>
-                </article>
-              )) : (
-                <div className="ys-chat-empty">This project has its own chat. Generate a design or load a saved project to start.</div>
-              )}
-              {conceptLoading ? (
-                <article className="ys-chat-message assistant ys-chat-generating" aria-label="Image generation in progress">
-                  <span>YourSpace</span>
-                  <div className="ys-chat-generation-preview" aria-hidden="true"><i /><i /><i /></div>
-                  <p>{progress === "revising" ? "Applying your revision while preserving this room and its approved items." : "Generating the room design from your photo and approved shopping list."}</p>
-                </article>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="ys-results-card">
-            <div className="workspace-toolbar">
-              <div>
-                <span className="eyebrow">Checked design</span>
-                <h1>{design ? "Generated concept" : "Waiting for design"}</h1>
-              </div>
-              <div className="workspace-facts" aria-label="Core plan facts">
-                <span>{widthCm} x {depthCm} cm</span>
-                <span>{design ? formatCurrency(backendTotal) : "No total"} total</span>
-                <span>{budgetStatus} budget</span>
-              </div>
-            </div>
-
-            {!design ? (
-              <div className="workspace-empty-state" aria-label="Empty design state">Your generated concept, selected items, checks, and saved version appear here.</div>
-            ) : null}
-
-            <section className="concept-panel" aria-label="Generated interior concept">
-              <div className="concept-heading">
-                <div>
-                  <span className="eyebrow">Final visual concept</span>
-                  <h2>{conceptLoading ? "Generating image" : selectedRevision?.label ?? (hasConceptImage ? "Generated image" : "Room image")}</h2>
-                </div>
-                <span className={hasConceptImage && !conceptLoading ? "status hard" : "status soft"}>{conceptLoading ? "Working" : hasConceptImage ? "Image ready" : "Image unavailable"}</span>
-              </div>
-              {conceptHistory.length ? (
-                <div className="concept-version-toolbar" aria-label="Design version navigation">
-                  <button type="button" disabled={selectedRevisionIndex <= 0} onClick={() => setSelectedRevisionId(conceptHistory[selectedRevisionIndex - 1]?.revision_id ?? "")}>Previous</button>
-                  <span><strong>{selectedRevision?.label}</strong><small>Version {selectedRevisionIndex + 1} of {conceptHistory.length}</small></span>
-                  <button type="button" disabled={selectedRevisionIndex < 0 || selectedRevisionIndex >= conceptHistory.length - 1} onClick={() => setSelectedRevisionId(conceptHistory[selectedRevisionIndex + 1]?.revision_id ?? "")}>Next</button>
-                </div>
-              ) : null}
-              {conceptLoading ? (
-                <div className="concept-loading-card" aria-label="Image generation in progress">
-                  <div className="concept-loading-frame">
-                    <span />
-                    <span />
-                    <span />
+                <div className="ys-results-card">
+                  <div className="workspace-toolbar">
+                    <div>
+                      <span className="eyebrow">Checked design</span>
+                      <h1>{design ? "Generated concept" : "Waiting for design"}</h1>
+                    </div>
+                    <div className="workspace-facts" aria-label="Core plan facts">
+                      <span>{widthCm} x {depthCm} cm</span>
+                      <span>{design ? formatCurrency(backendTotal) : "No total"} total</span>
+                      <span>{budgetStatus} budget</span>
+                    </div>
                   </div>
-                  <p>Generating your room image</p>
-                </div>
-              ) : null}
-              {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
-                <div className="concept-comparison" aria-label="Compare the selected design with its previous version">
-                  <BeforeAfterSlider
-                    beforeSrc={comparisonImage}
-                    afterSrc={displayedConcept.image_data_url}
-                    beforeAlt={previousConceptImage ? "Previous generated design version" : "Uploaded room before redesign"}
-                    afterAlt="Selected generated design version"
-                    className="concept-before-after"
-                  />
-                </div>
-              ) : null}
-              {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  width: '100%'
-                }}>
-                  <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
-                    <div className="primary-button">Download Image</div>
-                  </a>
-                </div>
-              ) : null}
-              {!conceptLoading && displayedConcept?.image_data_url && !comparisonImage ? 
-                <>
-                  <img className="concept-image" src={displayedConcept.image_data_url} alt="Generated interior design concept" />
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    width: '100%'
-                  }}>
-                    <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
-                      <div className="primary-button">Download Image</div>
-                    </a>
-                  </div>
-                </> : null}
-              {!conceptLoading && design && !hasConceptImage ? (
-                <p className="workspace-empty-state">
-                  {displayedConcept?.mode === "generated"
-                    ? "The image for this saved version is unavailable. Use Generate room image to create a new one."
-                    : "A room image is not available yet. Use Generate room image to try again."}
-                </p>
-              ) : null}
-              {!conceptLoading && design && displayedConcept?.image_data_url ? (
-                <MarbleWorldPanel
-                  key={`${design.design_id}:${displayedConcept.image_data_url}`}
-                  designId={design.design_id}
-                  imageDataUrl={displayedConcept.image_data_url}
-                  displayName={projectName}
-                  apiBase={API_BASE}
-                />
-              ) : null}
-              {design ? (
-                <div className="design-intelligence-strip" aria-label="Design summary">
-                  <div className="design-palette-summary">
-                    <span>Colour direction</span>
-                    <strong>{selectedStyles.slice(0, 2).join(" + ")}</strong>
-                    <div>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</div>
-                  </div>
-                  <button type="button" className={vastuEnabled ? "vastu-summary active" : "vastu-summary"} onClick={showVastuResults} disabled={!vastuEnabled}>
-                    <span>Vastu score</span><strong>{vastuEnabled ? `${vastuScore}/100` : "Off"}</strong><small>{vastuEnabled ? "View placement plan" : "Not requested"}</small>
-                  </button>
-                  <div><span>Sourceable plan</span><strong>{displayedSlots.length} items</strong><small>{formatCurrency(backendTotal)}</small></div>
-                </div>
-              ) : null}
-              {conceptHistory.length ? (
-                <section className="concept-revisions" aria-label="All generated design revisions">
-                  <div className="concept-revisions-heading">
-                    <div><span className="eyebrow">Saved versions</span><h3>Design revisions</h3></div>
-                    <span>{conceptHistory.length} {conceptHistory.length === 1 ? "version" : "versions"}</span>
-                  </div>
-                  <div className="concept-revision-list">
-                    {conceptHistory.map((revision) => (
-                      <button
-                        key={revision.revision_id}
-                        type="button"
-                        className={revision.revision_id === selectedRevision?.revision_id ? "active" : ""}
-                        onClick={() => setSelectedRevisionId(revision.revision_id)}
-                      >
-                        <img src={revision.image_data_url ?? "/product-placeholder.svg"} alt="" />
-                        <span><strong>{revision.label}</strong><small>{revision.revision_text}</small></span>
+
+                  {!design ? (
+                    <div className="workspace-empty-state" aria-label="Empty design state">Your generated concept, selected items, checks, and saved version appear here.</div>
+                  ) : null}
+
+                  <section className="concept-panel" aria-label="Generated interior concept">
+                    <div className="concept-heading">
+                      <div>
+                        <span className="eyebrow">Final visual concept</span>
+                        <h2>{conceptLoading ? "Generating image" : selectedRevision?.label ?? (hasConceptImage ? "Generated image" : "Room image")}</h2>
+                      </div>
+                      <span className={hasConceptImage && !conceptLoading ? "status hard" : "status soft"}>{conceptLoading ? "Working" : hasConceptImage ? "Image ready" : "Image unavailable"}</span>
+                    </div>
+                    {conceptHistory.length ? (
+                      <div className="concept-version-toolbar" aria-label="Design version navigation">
+                        <button type="button" disabled={selectedRevisionIndex <= 0} onClick={() => setSelectedRevisionId(conceptHistory[selectedRevisionIndex - 1]?.revision_id ?? "")}>Previous</button>
+                        <span><strong>{selectedRevision?.label}</strong><small>Version {selectedRevisionIndex + 1} of {conceptHistory.length}</small></span>
+                        <button type="button" disabled={selectedRevisionIndex < 0 || selectedRevisionIndex >= conceptHistory.length - 1} onClick={() => setSelectedRevisionId(conceptHistory[selectedRevisionIndex + 1]?.revision_id ?? "")}>Next</button>
+                      </div>
+                    ) : null}
+                    {conceptLoading ? (
+                      <div className="concept-loading-card" aria-label="Image generation in progress">
+                        <div className="concept-loading-frame">
+                          <span />
+                          <span />
+                          <span />
+                        </div>
+                        <p>Generating your room image</p>
+                      </div>
+                    ) : null}
+                    {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
+                      <div className="concept-comparison" aria-label="Compare the selected design with its previous version">
+                        <BeforeAfterSlider
+                          beforeSrc={comparisonImage}
+                          afterSrc={displayedConcept.image_data_url}
+                          beforeAlt={previousConceptImage ? "Previous generated design version" : "Uploaded room before redesign"}
+                          afterAlt="Selected generated design version"
+                          className="concept-before-after"
+                        />
+                      </div>
+                    ) : null}
+                    {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        width: '100%'
+                      }}>
+                        <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
+                          <div className="primary-button">Download Image</div>
+                        </a>
+                      </div>
+                    ) : null}
+                    {!conceptLoading && displayedConcept?.image_data_url && !comparisonImage ?
+                      <>
+                        <img className="concept-image" src={displayedConcept.image_data_url} alt="Generated interior design concept" />
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'flex-end',
+                          width: '100%'
+                        }}>
+                          <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
+                            <div className="primary-button">Download Image</div>
+                          </a>
+                        </div>
+                      </> : null}
+                    {!conceptLoading && design && !hasConceptImage ? (
+                      <p className="workspace-empty-state">
+                        {displayedConcept?.mode === "generated"
+                          ? "The image for this saved version is unavailable. Use Generate room image to create a new one."
+                          : "A room image is not available yet. Use Generate room image to try again."}
+                      </p>
+                    ) : null}
+                    {!conceptLoading && design && displayedConcept?.image_data_url ? (
+                      <MarbleWorldPanel
+                        key={`${design.design_id}:${displayedConcept.image_data_url}`}
+                        designId={design.design_id}
+                        imageDataUrl={displayedConcept.image_data_url}
+                        displayName={projectName}
+                        apiBase={API_BASE}
+                      />
+                    ) : null}
+                    {design ? (
+                      <div className="design-intelligence-strip" aria-label="Design summary">
+                        <div className="design-palette-summary">
+                          <span>Colour direction</span>
+                          <strong>{selectedStyles.slice(0, 2).join(" + ")}</strong>
+                          <div>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</div>
+                        </div>
+                        <button type="button" className={vastuEnabled ? "vastu-summary active" : "vastu-summary"} onClick={showVastuResults} disabled={!vastuEnabled}>
+                          <span>Vastu score</span><strong>{vastuEnabled ? `${vastuScore}/100` : "Off"}</strong><small>{vastuEnabled ? "View placement plan" : "Not requested"}</small>
+                        </button>
+                        <div><span>Sourceable plan</span><strong>{displayedSlots.length} items</strong><small>{formatCurrency(backendTotal)}</small></div>
+                      </div>
+                    ) : null}
+                    {conceptHistory.length ? (
+                      <section className="concept-revisions" aria-label="All generated design revisions">
+                        <div className="concept-revisions-heading">
+                          <div><span className="eyebrow">Saved versions</span><h3>Design revisions</h3></div>
+                          <span>{conceptHistory.length} {conceptHistory.length === 1 ? "version" : "versions"}</span>
+                        </div>
+                        <div className="concept-revision-list">
+                          {conceptHistory.map((revision) => (
+                            <button
+                              key={revision.revision_id}
+                              type="button"
+                              className={revision.revision_id === selectedRevision?.revision_id ? "active" : ""}
+                              onClick={() => setSelectedRevisionId(revision.revision_id)}
+                            >
+                              <img src={revision.image_data_url ?? "/product-placeholder.svg"} alt="" />
+                              <span><strong>{revision.label}</strong><small>{revision.revision_text}</small></span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="revision-product-set">
+                          <div><strong>Furniture saved with this version</strong><span>{displayedProducts.length} catalogue items</span></div>
+                          <div className="revision-product-list">
+                            {displayedProducts.map((item) => (
+                              <article key={`${selectedRevision?.revision_id ?? "current"}-${item.item_id}`}>
+                                <img src={safeImagePath(item as CatalogueItem)} alt={item.title} onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
+                                <span><small>{item.category}</small><strong>{item.title}</strong><code>{item.item_id}</code></span>
+                              </article>
+                            ))}
+                          </div>
+                        </div>
+                      </section>
+                    ) : null}
+                    {design ? (
+                      <form className="studio-action-row" onSubmit={(event) => { event.preventDefault(); reviseDesign(); }}>
+                        <input value={chatInput} onChange={(event) => setChatInput(event.target.value)} aria-label="Revision message" placeholder="Describe one change to this design" />
+                        <button className="primary-button" type="submit" disabled={loading || conceptLoading || !chatInput.trim()}>{progress === "revising" || conceptLoading ? "Revising..." : "Send revision"}</button>
+                        {design.last_revision_request ? <button className="secondary-button" type="button" disabled={loading || conceptLoading} onClick={retryPendingRevision}>Retry pending image</button> : null}
+                        <a
+                          className="secondary-button"
+                          href={`/design/${design.design_id}/brief${selectedRevision?.revision_id ? `?revision_id=${encodeURIComponent(selectedRevision.revision_id)}` : ""}`}
+                        >
+                          Export selected version
+                        </a>
+                        <button className="secondary-button" type="button" disabled={loading || conceptLoading} onClick={() => reviseDesign("Refresh every furniture match for this room, then synchronize the image with the corrected catalogue list. Keep the room architecture and camera angle fixed, but make each visible furniture item match its supplied product reference.", true)}>Refresh furniture & image</button>
+                      </form>
+                    ) : null}
+                  </section>
+
+                  <div className="workspace-tabs" role="tablist" aria-label="Design workspace tabs">
+                    {tabs.map((tab) => (
+                      <button key={tab} disabled={!design} className={activeTab === tab ? "workspace-tab active" : "workspace-tab"} type="button" onClick={() => { if (design) setActiveTab(tab); }}>
+                        {tab === "vastu" ? `Vastu & checks${vastuEnabled ? ` · ${vastuScore}` : ""}` : "Shopping & materials"}
                       </button>
                     ))}
                   </div>
-                  <div className="revision-product-set">
-                    <div><strong>Furniture saved with this version</strong><span>{displayedProducts.length} catalogue items</span></div>
-                    <div className="revision-product-list">
-                      {displayedProducts.map((item) => (
-                        <article key={`${selectedRevision?.revision_id ?? "current"}-${item.item_id}`}>
-                          <img src={safeImagePath(item as CatalogueItem)} alt={item.title} onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
-                          <span><small>{item.category}</small><strong>{item.title}</strong><code>{item.item_id}</code></span>
-                        </article>
-                      ))}
+
+                  {activeTab === "vastu" ? (
+                    <div className="design-checks-panel" id="vastu-results" aria-label="Vastu and project design checks">
+                      <div className="design-checks-heading">
+                        <div><span className="eyebrow">Practical review</span><h2>What YourSpace checked</h2></div>
+                        <span className={design?.critic_verdict.passed ? "status hard" : "status soft"}>{design?.critic_verdict.passed ? "Ready to use" : "Needs attention"}</span>
+                      </div>
+                      <div className="design-check-grid">
+                        {[
+                          { label: "Room fit", status: design?.critic_verdict.fit.status, passLabel: "Fits room", failLabel: "Review size", warnLabel: "Check fit", note: design?.critic_verdict.fit.notes.join(" ") || `${slots.length} selected items stay within their approved room footprints.` },
+                          { label: "Budget", status: design?.critic_verdict.budget.status, passLabel: "On budget", failLabel: "Over budget", warnLabel: "Review", note: design?.critic_verdict.budget.notes.join(" ") || `${formatCurrency(backendTotal)} total stays within your ${formatCurrency(budget)} budget.` },
+                          { label: "Real products", status: design?.critic_verdict.sourceability.status, passLabel: "Verified", failLabel: "Missing item", warnLabel: "Review", note: design?.critic_verdict.sourceability.notes.join(" ") || "Every selected furniture item has a catalogue ID, dimensions, price, and product image." },
+                          { label: "Vastu guidance", status: design?.critic_verdict.vastu.status, passLabel: "Aligned", failLabel: "Review", warnLabel: "Advisory", skippedLabel: "Not requested", note: design?.critic_verdict.vastu.notes.join(" ") || (vastuEnabled ? "The selected placement plan has no blocking Vastu concerns." : "Vastu was not requested for this project.") },
+                        ].map((check) => (
+                          <article key={check.label}>
+                            <span className={check.status === "pass" ? "check-dot pass" : check.status === "fail" ? "check-dot fail" : "check-dot warn"} aria-hidden="true" />
+                            <div><strong>{check.label}</strong><p>{check.note}</p></div>
+                            <b>{check.status === "pass" ? check.passLabel : check.status === "fail" ? check.failLabel : check.status === "warn" ? check.warnLabel : check.status === "skipped" ? check.skippedLabel ?? "Not required" : "Waiting"}</b>
+                          </article>
+                        ))}
+                      </div>
+                      {vastuEnabled ? (
+                        <div className="workspace-vastu-panel">
+                          <ZoneGrid items={zoneItems} />
+                          <aside className="vastu-notes">
+                            <div className="score-card"><strong>{vastuScore}</strong><p>Vastu placement score</p></div>
+                            {ruleResults.slice(0, 4).map((rule) => (
+                              <article className="workspace-rule-card" key={`${rule.rule_id}-${rule.item_id}`}><strong>{rule.status === "pass" ? "Placed well" : "Review placement"}</strong><p>{rule.note}</p><p>{rule.rationale}</p></article>
+                            ))}
+                          </aside>
+                        </div>
+                      ) : null}
                     </div>
-                  </div>
-                </section>
-              ) : null}
-              {design ? (
-                <form className="studio-action-row" onSubmit={(event) => { event.preventDefault(); reviseDesign(); }}>
-                  <input value={chatInput} onChange={(event) => setChatInput(event.target.value)} aria-label="Revision message" placeholder="Describe one change to this design" />
-                  <button className="primary-button" type="submit" disabled={loading || conceptLoading || !chatInput.trim()}>{progress === "revising" || conceptLoading ? "Revising..." : "Send revision"}</button>
-                  {design.last_revision_request ? <button className="secondary-button" type="button" disabled={loading || conceptLoading} onClick={retryPendingRevision}>Retry pending image</button> : null}
-                  <a
-                    className="secondary-button"
-                    href={`/design/${design.design_id}/brief${selectedRevision?.revision_id ? `?revision_id=${encodeURIComponent(selectedRevision.revision_id)}` : ""}`}
-                  >
-                    Export selected version
-                  </a>
-                  <button className="secondary-button" type="button" disabled={loading || conceptLoading} onClick={() => reviseDesign("Refresh every furniture match for this room, then synchronize the image with the corrected catalogue list. Keep the room architecture and camera angle fixed, but make each visible furniture item match its supplied product reference.", true)}>Refresh furniture & image</button>
-                </form>
-              ) : null}
-            </section>
+                  ) : null}
 
-            <div className="workspace-tabs" role="tablist" aria-label="Design workspace tabs">
-              {tabs.map((tab) => (
-                <button key={tab} disabled={!design} className={activeTab === tab ? "workspace-tab active" : "workspace-tab"} type="button" onClick={() => { if (design) setActiveTab(tab); }}>
-                  {tab === "vastu" ? `Vastu & checks${vastuEnabled ? ` · ${vastuScore}` : ""}` : "Shopping & materials"}
-                </button>
-              ))}
-            </div>
-
-            {activeTab === "vastu" ? (
-              <div className="design-checks-panel" id="vastu-results" aria-label="Vastu and project design checks">
-                <div className="design-checks-heading">
-                  <div><span className="eyebrow">Practical review</span><h2>What YourSpace checked</h2></div>
-                  <span className={design?.critic_verdict.passed ? "status hard" : "status soft"}>{design?.critic_verdict.passed ? "Ready to use" : "Needs attention"}</span>
-                </div>
-                  <div className="design-check-grid">
-                    {[
-                      { label: "Room fit", status: design?.critic_verdict.fit.status, passLabel: "Fits room", failLabel: "Review size", warnLabel: "Check fit", note: design?.critic_verdict.fit.notes.join(" ") || `${slots.length} selected items stay within their approved room footprints.` },
-                      { label: "Budget", status: design?.critic_verdict.budget.status, passLabel: "On budget", failLabel: "Over budget", warnLabel: "Review", note: design?.critic_verdict.budget.notes.join(" ") || `${formatCurrency(backendTotal)} total stays within your ${formatCurrency(budget)} budget.` },
-                      { label: "Real products", status: design?.critic_verdict.sourceability.status, passLabel: "Verified", failLabel: "Missing item", warnLabel: "Review", note: design?.critic_verdict.sourceability.notes.join(" ") || "Every selected furniture item has a catalogue ID, dimensions, price, and product image." },
-                      { label: "Vastu guidance", status: design?.critic_verdict.vastu.status, passLabel: "Aligned", failLabel: "Review", warnLabel: "Advisory", skippedLabel: "Not requested", note: design?.critic_verdict.vastu.notes.join(" ") || (vastuEnabled ? "The selected placement plan has no blocking Vastu concerns." : "Vastu was not requested for this project.") },
-                    ].map((check) => (
-                      <article key={check.label}>
-                        <span className={check.status === "pass" ? "check-dot pass" : check.status === "fail" ? "check-dot fail" : "check-dot warn"} aria-hidden="true" />
-                        <div><strong>{check.label}</strong><p>{check.note}</p></div>
-                        <b>{check.status === "pass" ? check.passLabel : check.status === "fail" ? check.failLabel : check.status === "warn" ? check.warnLabel : check.status === "skipped" ? check.skippedLabel ?? "Not required" : "Waiting"}</b>
-                      </article>
-                    ))}
-                </div>
-                {vastuEnabled ? (
-                  <div className="workspace-vastu-panel">
-                    <ZoneGrid items={zoneItems} />
-                    <aside className="vastu-notes">
-                      <div className="score-card"><strong>{vastuScore}</strong><p>Vastu placement score</p></div>
-                      {ruleResults.slice(0, 4).map((rule) => (
-                        <article className="workspace-rule-card" key={`${rule.rule_id}-${rule.item_id}`}><strong>{rule.status === "pass" ? "Placed well" : "Review placement"}</strong><p>{rule.note}</p><p>{rule.rationale}</p></article>
-                      ))}
-                    </aside>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {activeTab === "shopping" ? (
-              <div className="workspace-shopping-panel" aria-label="Shopping list">
-                <div className="budget-panel workspace-budget">
-                  <div><span>Total</span><strong>{formatCurrency(backendTotal)}</strong></div>
-                  <div><span>Budget</span><strong>{formatCurrency(budget)}</strong></div>
-                  <div className="budget-bar" aria-label="Budget bar status"><span style={{ width: `${budgetPercent}%` }} /></div>
-                  <p>{budgetStatus} budget. Displayed total {exactTotal ? "matches" : "does not match"} backend item sum.</p>
-                </div>
-                <div className="shopping-list">
-                  {displayedSlots.map((slot) => {
-                    const item = slot.selected_item as CatalogueItem;
-                    const revisionProduct = item as RevisionProduct;
-                    const vastuBadge = design?.critic_verdict.vastu_result?.item_results.find((result) => result.item_id === item.item_id)?.badge;
-                    const imageMatchLabel = revisionProduct.imageMatch === "closest_catalogue_match"
-                      ? "closest visual match"
-                      : revisionProduct.imageMatch === "not_visible"
-                        ? "planned · not clearly visible"
-                        : "selected and fit checked";
-                    return (
-                      <article className="product-row shopping-product" key={`shopping-${item.item_id}`}>
-                        <img className="shopping-product-image" src={safeImagePath(item)} alt={item.title} onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
-                        <div className="shopping-product-copy">
-                          <div className="shopping-product-heading">
-                            <div><span className="product-category">{slot.slot.category}</span><h3>{item.title}</h3></div>
-                            <strong>{formatCurrency(item.price_inr * (slot.slot.quantity ?? 1))}{(slot.slot.quantity ?? 1) > 1 ? ` (${slot.slot.quantity}  x  ${formatCurrency(item.price_inr)})` : ""}</strong>
-                          </div>
-                          <p className="shopping-item-id">Catalogue ID {item.item_id} · {imageMatchLabel}</p>
-                          <dl className="shopping-product-specs">
-                            <div><dt>Dimensions</dt><dd>{item.width_cm} × {item.depth_cm} × {item.height_cm ?? "n/a"} cm</dd></div>
-                            <div><dt>Material</dt><dd>{item.material ?? "Not specified"}</dd></div>
-                            <div><dt>Colour</dt><dd>{item.color ?? "Not specified"}</dd></div>
-                            <div><dt>Placement</dt><dd>Zone {slot.placement_zone}{vastuEnabled ? ` · ${vastuBadge ?? design?.critic_verdict.vastu.status}` : ""}</dd></div>
-                          </dl>
-                          <p className="shopping-product-reason">{slot.slot.style_text || `${selectedStyles.join(" and ")} styling`} · approved for a maximum {slot.constraints?.max_width_cm ?? item.width_cm} × {slot.constraints?.max_depth_cm ?? item.depth_cm} cm footprint.</p>
-                          <div className="shopping-product-actions">
-                            <a href={productSearchUrl(item)} target="_blank" rel="noreferrer">Find similar product</a>
-                            <span>{revisionProduct.imageMatch === "closest_catalogue_match"
-                              ? "Selected by comparing this catalogue image with the visible object in the generated room."
-                              : revisionProduct.imageMatch === "not_visible"
-                                ? "This planned item remains in the room specification but cannot be verified in this render."
-                                : "This catalogue selection was supplied to the image model as a product reference."}</span>
-                          </div>
-                          {slot.alternatives.length ? (
-                            <div className="shopping-alternatives">
-                              <span>Approved alternatives</span>
-                              <div>
-                                {slot.alternatives.slice(0, 3).map((alternative) => (
-                                  <button key={alternative.item_id} type="button" disabled={Boolean(selectingItemId)} onClick={() => selectAlternative(slot, alternative)}>
-                                    <img src={safeImagePath(alternative)} alt="" onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
-                                    <span>{alternative.title}</span>
-                                    <strong>{selectingItemId === alternative.item_id ? "Updating..." : "Use this"}</strong>
-                                  </button>
-                                ))}
+                  {activeTab === "shopping" ? (
+                    <div className="workspace-shopping-panel" aria-label="Shopping list">
+                      <div className="budget-panel workspace-budget">
+                        <div><span>Total</span><strong>{formatCurrency(backendTotal)}</strong></div>
+                        <div><span>Budget</span><strong>{formatCurrency(budget)}</strong></div>
+                        <div className="budget-bar" aria-label="Budget bar status"><span style={{ width: `${budgetPercent}%` }} /></div>
+                        <p>{budgetStatus} budget. Displayed total {exactTotal ? "matches" : "does not match"} backend item sum.</p>
+                      </div>
+                      <div className="shopping-list">
+                        {displayedSlots.map((slot) => {
+                          const item = slot.selected_item as CatalogueItem;
+                          const revisionProduct = item as RevisionProduct;
+                          const vastuBadge = design?.critic_verdict.vastu_result?.item_results.find((result) => result.item_id === item.item_id)?.badge;
+                          const imageMatchLabel = revisionProduct.imageMatch === "closest_catalogue_match"
+                            ? "closest visual match"
+                            : revisionProduct.imageMatch === "not_visible"
+                              ? "planned · not clearly visible"
+                              : "selected and fit checked";
+                          return (
+                            <article className="product-row shopping-product" key={`shopping-${item.item_id}`}>
+                              <img className="shopping-product-image" src={safeImagePath(item)} alt={item.title} onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
+                              <div className="shopping-product-copy">
+                                <div className="shopping-product-heading">
+                                  <div><span className="product-category">{slot.slot.category}</span><h3>{item.title}</h3></div>
+                                  <strong>{formatCurrency(item.price_inr * (slot.slot.quantity ?? 1))}{(slot.slot.quantity ?? 1) > 1 ? ` (${slot.slot.quantity}  x  ${formatCurrency(item.price_inr)})` : ""}</strong>
+                                </div>
+                                <p className="shopping-item-id">Catalogue ID {item.item_id} · {imageMatchLabel}</p>
+                                <dl className="shopping-product-specs">
+                                  <div><dt>Dimensions</dt><dd>{item.width_cm} × {item.depth_cm} × {item.height_cm ?? "n/a"} cm</dd></div>
+                                  <div><dt>Material</dt><dd>{item.material ?? "Not specified"}</dd></div>
+                                  <div><dt>Colour</dt><dd>{item.color ?? "Not specified"}</dd></div>
+                                  <div><dt>Placement</dt><dd>Zone {slot.placement_zone}{vastuEnabled ? ` · ${vastuBadge ?? design?.critic_verdict.vastu.status}` : ""}</dd></div>
+                                </dl>
+                                <p className="shopping-product-reason">{slot.slot.style_text || `${selectedStyles.join(" and ")} styling`} · approved for a maximum {slot.constraints?.max_width_cm ?? item.width_cm} × {slot.constraints?.max_depth_cm ?? item.depth_cm} cm footprint.</p>
+                                <div className="shopping-product-actions">
+                                  <a href={productSearchUrl(item)} target="_blank" rel="noreferrer">Find similar product</a>
+                                  <span>{revisionProduct.imageMatch === "closest_catalogue_match"
+                                    ? "Selected by comparing this catalogue image with the visible object in the generated room."
+                                    : revisionProduct.imageMatch === "not_visible"
+                                      ? "This planned item remains in the room specification but cannot be verified in this render."
+                                      : "This catalogue selection was supplied to the image model as a product reference."}</span>
+                                </div>
+                                {slot.alternatives.length ? (
+                                  <div className="shopping-alternatives">
+                                    <span>Approved alternatives</span>
+                                    <div>
+                                      {slot.alternatives.slice(0, 3).map((alternative) => (
+                                        <button key={alternative.item_id} type="button" disabled={Boolean(selectingItemId)} onClick={() => selectAlternative(slot, alternative)}>
+                                          <img src={safeImagePath(alternative)} alt="" onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
+                                          <span>{alternative.title}</span>
+                                          <strong>{selectingItemId === alternative.item_id ? "Updating..." : "Use this"}</strong>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ) : null}
                               </div>
-                            </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                      <section className="finish-schedule" aria-label="Complete materials and decor schedule">
+                        <div>
+                          <span className="eyebrow">Complete material list</span>
+                          <h2>Finishes, styling, and decor</h2>
+                          {finishSchedule.some((item) => item.colourSource === "generated_image") ? (
+                            <p className="finish-schedule-source">Colours sampled from {selectedRevision?.label ?? "the selected design"}</p>
                           ) : null}
                         </div>
-                      </article>
-                    );
-                  })}
+                        <div className="finish-schedule-grid">
+                          {finishSchedule.map((item) => {
+                            const visualCategory = item.category === "Paintings & wall art" || item.category === "Wall art" || item.category === "Bedding";
+                            const visualLabel = item.category === "Bedding" ? "bedding" : "painting";
+                            return (
+                              <article key={item.category}>
+                                <div className="finish-heading"><span>{item.category}</span><i style={{ backgroundColor: item.hex }} aria-label={`${item.colourName} ${item.hex}`} /></div>
+                                <h3>{item.recommendation}</h3>
+                                {visualCategory && displayedConcept?.image_data_url ? (
+                                  <details className="finish-visual-disclosure">
+                                    <summary>View {visualLabel} in design</summary>
+                                    <DesignElementPreview imageSrc={displayedConcept.image_data_url} crop={item.imageCrop} alt={`${item.category} shown in the selected design`} />
+                                  </details>
+                                ) : null}
+                                <p className="finish-colour"><b>{item.colourName}</b><code>{item.hex}</code></p>
+                                <strong>{item.quantity}</strong>
+                                <p>{item.note}</p>
+                                <a href={item.link} target="_blank" rel="noreferrer">{item.linkLabel}</a>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+                  ) : null}
                 </div>
-                <section className="finish-schedule" aria-label="Complete materials and decor schedule">
-                  <div>
-                    <span className="eyebrow">Complete material list</span>
-                    <h2>Finishes, styling, and decor</h2>
-                    {finishSchedule.some((item) => item.colourSource === "generated_image") ? (
-                      <p className="finish-schedule-source">Colours sampled from {selectedRevision?.label ?? "the selected design"}</p>
-                    ) : null}
-                  </div>
-                  <div className="finish-schedule-grid">
-                    {finishSchedule.map((item) => {
-                      const visualCategory = item.category === "Paintings & wall art" || item.category === "Wall art" || item.category === "Bedding";
-                      const visualLabel = item.category === "Bedding" ? "bedding" : "painting";
-                      return (
-                        <article key={item.category}>
-                          <div className="finish-heading"><span>{item.category}</span><i style={{ backgroundColor: item.hex }} aria-label={`${item.colourName} ${item.hex}`} /></div>
-                          <h3>{item.recommendation}</h3>
-                          {visualCategory && displayedConcept?.image_data_url ? (
-                            <details className="finish-visual-disclosure">
-                              <summary>View {visualLabel} in design</summary>
-                              <DesignElementPreview imageSrc={displayedConcept.image_data_url} crop={item.imageCrop} alt={`${item.category} shown in the selected design`} />
-                            </details>
-                          ) : null}
-                          <p className="finish-colour"><b>{item.colourName}</b><code>{item.hex}</code></p>
-                          <strong>{item.quantity}</strong>
-                          <p>{item.note}</p>
-                          <a href={item.link} target="_blank" rel="noreferrer">{item.linkLabel}</a>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      )}
-      </>}
+              </section>
+            )}
+          </>}
         </div>
       </div>
       {profileOpen ? (
