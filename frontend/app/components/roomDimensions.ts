@@ -7,7 +7,7 @@ export function roomLimits(roomType: string, unit: RoomUnit) {
   return { ...rule, minSide: rule.minSideCm / factors[unit], minHeight: rule.minHeightCm / factors[unit], maxSide: policy.maxSideCm / factors[unit] };
 }
 export function convertRoomUnit(value: number, from: RoomUnit, to: RoomUnit) {
-  return Math.round(value * factors[from] / factors[to] * 1000000) / 1000000;
+  return Math.round(value * factors[from] / factors[to] * 100) / 100;
 }
 export function roomDimensionFieldErrors(roomType: string, width: number, depth: number, unit: RoomUnit, height?: number) {
   const limits = roomLimits(roomType, unit);

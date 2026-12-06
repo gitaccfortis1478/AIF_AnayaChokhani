@@ -844,9 +844,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         const preferredUnit = payload.user.preferred_units;
         if (units.includes(preferredUnit)) {
           setUnit(preferredUnit);
-          setWidthInput(String(convertRoomUnit(14, "ft", preferredUnit)));
-          setDepthInput(String(convertRoomUnit(18, "ft", preferredUnit)));
-          setHeightInput(String(convertRoomUnit(10, "ft", preferredUnit)));
+          setWidthInput(String(convertRoomUnit(14, "ft", preferredUnit).toFixed(2)));
+          setDepthInput(String(convertRoomUnit(18, "ft", preferredUnit).toFixed(2)));
+          setHeightInput(String(convertRoomUnit(10, "ft", preferredUnit).toFixed(2)));
         }
         const [localDrafts, remoteDesigns, projectList] = await Promise.all([
           readProjectDrafts<ProjectDraft>(payload.user.id).catch(() => {
@@ -1107,7 +1107,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       setWidthInput(String(payload.design.room_brief.width));
       setDepthInput(String(payload.design.room_brief.depth));
       setUnit(payload.design.room_brief.units);
-      setHeightInput(String(payload.design.room_brief.height ?? convertRoomUnit(10, "ft", payload.design.room_brief.units)));
+      setHeightInput(String(payload.design.room_brief.height ?? convertRoomUnit(10, "ft", payload.design.room_brief.units).toFixed(2)));
       setBudget(payload.design.room_brief.budget_inr);
       setBudgetInput(String(payload.design.room_brief.budget_inr));
       setSelectedStyles(payload.design.room_brief.style_words.length ? payload.design.room_brief.style_words : ["Modern"]);
@@ -1801,9 +1801,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                           {units.map((option) => (
                             <label key={option}>
                               <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
-                                setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option)));
-                                setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option)));
-                                setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option)));
+                                setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option).toFixed(2)));
+                                setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option).toFixed(2)));
+                                setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option).toFixed(2)));
                                 setUnit(option);
                               }} />
                               {option}
@@ -1849,29 +1849,29 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                                 {unit}
                               </span>
 
-                              <div className="ml-auto flex items-center gap-1">
+                              <div className="ml-auto flex flex-col overflow-hidden rounded-md bg-slate-100">
                                 <button
                                   type="button"
-                                  aria-label={`Decrease ${label.toLowerCase()}`}
-                                  onClick={() => setValue(String(Math.max(Math.ceil(Number(value)) - 1, 0)))}
-                                  className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500 transition
-                                  hover:bg-slate-200 hover:text-slate-900 active:scale-95
-                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                  aria-label={`Increase ${label.toLowerCase()}`}
+                                  onClick={() => setValue((Number(value) + 1).toFixed(2))}
+                                  className="grid h-[22px] w-6 place-items-center text-slate-500 transition
+                                  hover:bg-slate-200 hover:text-slate-900 active:bg-slate-300
+                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                                 >
-                                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                                    <path d="M3.5 8h9" />
+                                  <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M2 6.5 5 3.5l3 3" />
                                   </svg>
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Increase ${label.toLowerCase()}`}
-                                  onClick={() => setValue(String(Math.floor(Number(value)) + 1))}
-                                  className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500 transition
-                                  hover:bg-slate-200 hover:text-slate-900 active:scale-95
-                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                  aria-label={`Decrease ${label.toLowerCase()}`}
+                                  onClick={() => setValue((Math.max(Number(value) - 1, 0)).toFixed(2))}
+                                  className="grid h-[22px] w-6 place-items-center text-slate-500 transition
+                                  hover:bg-slate-200 hover:text-slate-900 active:bg-slate-300
+                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                                 >
-                                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                                    <path d="M3.5 8h9M8 3.5v9" />
+                                  <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M2 3.5 5 6.5l3-3" />
                                   </svg>
                                 </button>
                               </div>
