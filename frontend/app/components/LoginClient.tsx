@@ -5,8 +5,6 @@ import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const API_BASE = (process.env.NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL ?? "").replace(/\/$/, "");
-
 type GoogleIdentity = {
   initialize: (options: { client_id: string; nonce: string; callback: (result: { credential: string }) => void }) => void;
   renderButton: (element: HTMLElement, options: { theme: string; size: string; text: string }) => void;
@@ -50,7 +48,7 @@ export function LoginClient() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
+    fetch("/api/auth/me", { credentials: "include" })
       .then((response) => { if (active && response.ok) router.replace(next); })
       .catch(() => { if (active) setError("Unable to reach the sign-in service. Please try again."); })
       .finally(() => { if (active) setCheckingSession(false); });
@@ -63,7 +61,8 @@ export function LoginClient() {
     const container = button.current;
     async function setup() {
       try {
-        const response = await fetch(`${API_BASE}/api/auth/google/config`, { credentials: "include", cache: "no-store" });
+        // POST supplies the browser Origin even when Next forwards to another host.
+        const response = await fetch("/api/auth/google/config", { method: "POST", credentials: "include", cache: "no-store" });
         const config = await authResponse(response);
         if (!active || !container || !window.google) return;
         window.google.accounts.id.initialize({
@@ -74,7 +73,7 @@ export function LoginClient() {
             setLoading(true);
             setError("");
             try {
-              const result = await fetch(`${API_BASE}/api/auth/google`, {
+              const result = await fetch("/api/auth/google", {
                 method: "POST", credentials: "include",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ credential }),

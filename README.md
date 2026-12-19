@@ -149,9 +149,12 @@ R2_ACCESS_KEY_ID=<R2 access key ID>
 R2_SECRET_ACCESS_KEY=<R2 secret access key>
 NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://designmyspace-p2zm.onrender.com
 MYSPACE_COOKIE_SECURE=1
-MYSPACE_COOKIE_SAMESITE=none
+MYSPACE_COOKIE_SAMESITE=lax
 ```
 
+Deploy the backend first so it accepts POST on `/api/auth/google/config`.
+The Next.js server forwards same-origin `/api/*` requests to the backend so
+Google sign-in and session cookies work with third-party cookies blocked.
 On the frontend Render service, set these values before rebuilding:
 
 ```dotenv

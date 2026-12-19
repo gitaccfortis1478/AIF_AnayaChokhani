@@ -1794,6 +1794,7 @@ def require_frontend_origin(request: Request) -> None:
 
 
 @app.get("/api/auth/google/config")
+@app.post("/api/auth/google/config")
 def google_config(request: Request, response: Response) -> dict[str, str]:
     require_frontend_origin(request)
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

@@ -15,7 +15,7 @@ def google_client(tmp_path, monkeypatch):
 
 
 def claims_for(client, monkeypatch, **changes):
-    config = client.get("/api/auth/google/config", headers=ORIGIN)
+    config = client.post("/api/auth/google/config", headers=ORIGIN)
     assert config.status_code == 200
     assert config.headers["cache-control"] == "no-store"
     claims = {"sub": "google-123", "email": "user@gmail.com", "email_verified": True,
@@ -67,6 +67,7 @@ def test_rejects_invalid_signature_or_expired_token(google_client, monkeypatch):
 def test_requires_origin_nonce_and_configuration(google_client, monkeypatch):
     client = google_client
     assert client.get("/api/auth/google/config").status_code == 403
+    assert client.post("/api/auth/google/config").status_code == 403
     assert client.post("/api/auth/google", json={"credential": "x"}, headers={"Origin": "https://evil.example"}).status_code == 403
     assert signin(client).status_code == 401
     monkeypatch.delenv("GOOGLE_CLIENT_ID")

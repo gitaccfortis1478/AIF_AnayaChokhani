@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { formatCurrency } from "../data";
 import { catalogueImageUrl } from "../catalogueImage";
 
-const API_BASE = (process.env.NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL ?? "").replace(/\/$/, "");
 
 type ExportItem = {
   item_id: string;
@@ -73,9 +72,6 @@ type ExportPayload = {
   attribution: string;
 };
 
-function apiUrl(path: string) {
-  return `${API_BASE}${path}`;
-}
 
 function imagePath(item: ExportItem) {
   return catalogueImageUrl(item.image_available ? item.image_path : null);
@@ -104,7 +100,7 @@ export function ExportBriefClient({ designId, revisionId }: { designId: string; 
   const revisionQuery = revisionId ? `?revision_id=${encodeURIComponent(revisionId)}` : "";
   const briefPath = `/design/${designId}/brief${revisionId ? `?revision_id=${encodeURIComponent(revisionId)}` : ""}`;
   const revisionImageUrl = payload?.revision_id
-    ? apiUrl(`/api/export/${designId}/image?revision_id=${encodeURIComponent(payload.revision_id)}`)
+    ? `/api/export/${designId}/image?revision_id=${encodeURIComponent(payload.revision_id)}`
     : payload?.concept_image_data_url ?? null;
 
   useEffect(() => {
@@ -114,7 +110,7 @@ export function ExportBriefClient({ designId, revisionId }: { designId: string; 
       setError("");
       setAuthRequired(false);
       try {
-        const response = await fetch(apiUrl(`/api/export/${designId}${revisionQuery}`), {
+        const response = await fetch(`/api/export/${designId}${revisionQuery}`, {
           credentials: "include",
           cache: "no-store",
         });
