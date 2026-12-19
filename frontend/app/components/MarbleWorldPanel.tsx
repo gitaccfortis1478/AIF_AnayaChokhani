@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { projectImageDataUrl } from "./projectImages";
 
 type WorldJob = {
   status: "not_started" | "generating" | "ready" | "failed";
@@ -24,6 +25,7 @@ async function readResponse(response: Response): Promise<WorldJob> {
 export function MarbleWorldPanel({ designId, imageDataUrl, displayName, apiBase }: Props) {
   const [job, setJob] = useState<WorldJob | null>(null);
   const [imageHash, setImageHash] = useState("");
+  const resolvedImage = useRef<{ source: string; dataUrl: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -36,7 +38,12 @@ export function MarbleWorldPanel({ designId, imageDataUrl, displayName, apiBase 
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function check() {
       try {
-        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(imageDataUrl));
+        const dataUrl = resolvedImage.current?.source === imageDataUrl
+          ? resolvedImage.current.dataUrl
+          : await projectImageDataUrl(imageDataUrl, apiBase, controller.signal);
+        if (!active) return;
+        resolvedImage.current = { source: imageDataUrl, dataUrl };
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(dataUrl));
         const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
         if (!active) return;
         setImageHash(hash);
@@ -53,17 +60,18 @@ export function MarbleWorldPanel({ designId, imageDataUrl, displayName, apiBase 
     }
     void check();
     return () => { active = false; controller.abort(); if (timer) clearTimeout(timer); };
-  }, [endpoint, imageDataUrl, refresh]);
+  }, [apiBase, endpoint, imageDataUrl, refresh]);
 
   async function generate() {
-    if (busy) return;
+    const image = resolvedImage.current;
+    if (busy || image?.source !== imageDataUrl) return;
     setBusy(true);
     setError("");
     try {
       const result = await readResponse(await fetch(endpoint, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_data_url: imageDataUrl, display_name: displayName.slice(0, 64) || "Interior design world" }),
+        body: JSON.stringify({ image_data_url: image.dataUrl, display_name: displayName.slice(0, 64) || "Interior design world" }),
       }));
       setJob(result);
       setRefresh((value) => value + 1);

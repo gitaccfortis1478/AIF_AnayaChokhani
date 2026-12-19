@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteProjectDraft, readProjectDrafts, writeProjectDraft } from "./projectDrafts";
+import { blobToDataUrl, projectImageDataUrl, projectImageSrc } from "./projectImages";
 import { formatCurrency } from "../data";
 import { catalogueImageUrl } from "../catalogueImage";
 import { BeforeAfterSlider } from "./BeforeAfterSlider";
 import { MarbleWorldPanel } from "./MarbleWorldPanel";
 import { ZoneGrid, type ZoneGridItem } from "./ZoneGrid";
 import { roomDimensionFieldErrors, convertRoomUnit } from "./roomDimensions";
-import { clonePageVaryPathWithNewSearchParams } from "next/dist/client/components/segment-cache/vary-path";
 
 const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "C"] as const;
 const units = ["ft", "m", "cm"] as const;
@@ -161,6 +161,9 @@ type ProjectDraft = {
     width: number;
     depth: number;
     height: number;
+    widthInput?: string;
+    depthInput?: string;
+    heightInput?: string;
     budget: number;
     budgetInput: string;
     selectedStyles: string[];
@@ -168,6 +171,9 @@ type ProjectDraft = {
     vastuEnabled: boolean;
     mainDoor: Direction;
     compass: Direction;
+    activeTab?: Tab;
+    selectedRevisionId?: string;
+    chatInput?: string;
   };
 };
 
@@ -247,7 +253,6 @@ function apiUrl(path: string) {
 }
 
 function apiFetch(path: string, init?: RequestInit) {
-  console.trace("Debugging checkpoint");
   return fetch(apiUrl(path), { ...init, credentials: "include" });
 }
 
@@ -284,7 +289,7 @@ function productSearchUrl(item: CatalogueItem) {
 }
 
 function safePreviewPath(summary: DesignSummary) {
-  if (summary.preview_image_data_url) return summary.preview_image_data_url;
+  if (summary.preview_image_data_url) return projectImageSrc(summary.preview_image_data_url, API_BASE);
   if (summary.preview_image_path) {
     return catalogueImageUrl(summary.preview_image_path);
   }
@@ -305,15 +310,12 @@ function storedMessages(design: BackendDesign): ProjectChatMessage[] {
 }
 
 function selectedStyleCues(styles: string[]) {
-  return styles
-    .map((style) => styleCards.find((styleCard) => styleCard.label === style)?.cues)
-    .filter(Boolean)
-    .join("; ");
+  return selectedStylePalettes(styles).map((card) => card.cues).join("; ");
 }
 
 function selectedStylePalettes(styles: string[]) {
   return styles
-    .map((style) => styleCards.find((styleCard) => styleCard.label === style))
+    .map((style) => styleCards.find((styleCard) => styleCard.label.toLowerCase() === style.trim().toLowerCase()))
     .filter((styleCard): styleCard is StyleCard => Boolean(styleCard));
 }
 
@@ -326,7 +328,7 @@ function finishScheduleFor(
 ): FinishScheduleItem[] {
   const normalizedStyles = styles.map((style) => style.toLowerCase());
   const has = (style: string) => normalizedStyles.includes(style);
-  let leadPalette = styleCards.find((styleCard) => styleCard.label === styles[0])?.palette ?? [
+  let leadPalette = selectedStylePalettes(styles)[0]?.palette ?? [
     { name: "Porcelain", hex: "#E9E5DC" }, { name: "Walnut", hex: "#76523B" }, { name: "Olive", hex: "#6F765A" },
     { name: "Charcoal", hex: "#333734" }, { name: "Burnt Rust", hex: "#B85C3E" },
   ];
@@ -619,8 +621,39 @@ const styleCards: StyleCard[] = [
     ],
   },
 ];
-const styleOptions = styleCards.map((styleCard) => styleCard.label);
 const preferenceOptions = ["More storage", "Natural light", "Open layout", "Greenery", "Warm tones", "Modern look", "Smart lighting", "Kid friendly"];
+
+function restoredStyles(...sources: (string[] | undefined)[]) {
+  for (const source of sources) {
+    const labels = selectedStylePalettes(source ?? []).map((card) => card.label);
+    if (labels.length) return [...new Set(labels)];
+  }
+  return ["Modern"];
+}
+
+function legacySelections(design: BackendDesign, savedStyles?: string[]) {
+  const initial = design.chat_messages?.find((message) => message.role === "user")?.content;
+  const questionnaire = initial?.match(/\. Style: (.*?)\. Preferences: (.*?)\. Photo notes:/);
+  const selectedStyles = restoredStyles(savedStyles, questionnaire?.[1].split(","), design.room_brief.style_words);
+  if (questionnaire) {
+    return {
+      selectedStyles,
+      selectedPreferences: questionnaire[2].split(",").map((value) => value.trim())
+        .filter((value) => preferenceOptions.includes(value)),
+    };
+  }
+  const brief = design.room_brief;
+  const constraints = brief.constraints.map((value) => value.toLowerCase());
+  const keywords = brief.style_words.join(" ").toLowerCase();
+  return {
+    selectedStyles,
+    selectedPreferences: preferenceOptions.filter((option) =>
+      keywords.includes(option.toLowerCase())
+      || constraints.includes(({ "More storage": "extra storage", "Kid friendly": "kid-friendly" } as Record<string, string>)[option]
+        ?? option.toLowerCase()),
+    ),
+  };
+}
 
 function newProjectId() {
   return `project-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -649,6 +682,8 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [projectStorageEnabled, setProjectStorageEnabled] = useState<boolean | null>(null);
   const [imageStorageEnabled, setImageStorageEnabled] = useState(false);
   const draftWrites = useRef<Promise<void>>(Promise.resolve());
+  const latestDraftWrite = useRef(0);
+  const syncedPhotoUrls = useRef(new WeakMap<PhotoNote, string>());
   const [draftError, setDraftError] = useState("");
   const [routeError, setRouteError] = useState("");
   const [openingDraft, setOpeningDraft] = useState(false);
@@ -702,8 +737,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const budgetStatus = design?.critic_verdict.budget.status ?? "waiting";
   const vastuScore = design?.critic_verdict.vastu_result?.score ?? 0;
   const styleCueText = selectedStyleCues(selectedStyles);
-  const stylePalettes = selectedStylePalettes(selectedStyles);
-  const leadStylePalette = stylePalettes[0];
+  const leadStylePalette = selectedStylePalettes(selectedStyles)[0];
   const palettePrompt = leadStylePalette
     ? `${leadStylePalette.label}: ${leadStylePalette.palette.map((colour) => `${colour.name} ${colour.hex}`).join(", ")}`
     : "";
@@ -723,6 +757,11 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const hasConceptImage = Boolean(displayedConcept?.image_data_url);
   const previousConceptImage = selectedRevisionIndex > 0 ? conceptHistory[selectedRevisionIndex - 1]?.image_data_url : null;
   const comparisonImage = previousConceptImage ?? sourceImage;
+  const imageFilename = `${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`.replaceAll(" ", "_").toLowerCase();
+  const displayedImageSrc = displayedConcept?.image_data_url
+    ? projectImageSrc(displayedConcept.image_data_url, API_BASE) : null;
+  const imageDownload = displayedConcept?.image_data_url?.startsWith("/api/projects/")
+    ? `${displayedImageSrc}?download=${encodeURIComponent(imageFilename)}` : displayedImageSrc;
   const pendingProductUpdate = Boolean(design?.last_product_update && design?.last_revision_request);
   const showingLatestRevision = selectedRevision?.revision_id === conceptHistory.at(-1)?.revision_id;
   const revisionProducts = pendingProductUpdate && showingLatestRevision ? undefined : selectedRevision?.selected_products;
@@ -744,11 +783,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       };
     })
     : slots;
-
-  console.log(conceptHistory);
-  console.log(selectedRevision);
-  console.log(slots);
-  console.log(displayedSlots);
 
   const visibleTotal = displayedSlots.reduce((sum, slot) => sum + (slot.selected_item?.price_inr ?? 0) * (slot.slot.quantity ?? 1), 0);
   const backendTotal = revisionProducts ? visibleTotal : design?.critic_verdict.total_price_inr ?? 0;
@@ -788,7 +822,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       if (latestByProject.has(draft.id)) continue;
       cards.push({
         projectId: draft.id, routeId: draft.id, name: draft.name, date: draft.updatedAt,
-        preview: draft.intake.photos[0]?.dataUrl ?? "/product-placeholder.svg",
+        preview: draft.intake.photos[0] ? projectImageSrc(draft.intake.photos[0].dataUrl, API_BASE) : "/product-placeholder.svg",
         detail: draft.designId ? "Saved design" : `Draft · ${wizardSteps[draft.intake.step]}`,
         hasSavedDesign: Boolean(draft.designId) || storedProjects.some((project) => project.project_id === draft.id),
       });
@@ -802,13 +836,13 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     }
     return cards.sort((left, right) => Date.parse(right.date) - Date.parse(left.date));
   }, [savedDesigns, drafts, storedProjects]);
-  const activeDraftId = drafts.some((draft) => draft.id === routeId)
-    || storedProjects.some((project) => project.project_id === routeId) ? routeId : undefined;
+  const activeDraftId = design?.project_id ?? (drafts.some((draft) => draft.id === routeId)
+    || storedProjects.some((project) => project.project_id === routeId) ? routeId : undefined);
   const intake = useMemo<ProjectDraft["intake"]>(() => ({
-    step, photos, roomType, unit, width, depth, height, budget, budgetInput,
-    selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass,
-  }), [step, photos, roomType, unit, width, depth, height, budget, budgetInput,
-    selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass]);
+    step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, budget, budgetInput,
+    selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass, activeTab, selectedRevisionId, chatInput,
+  }), [step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, budget, budgetInput,
+    selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass, activeTab, selectedRevisionId, chatInput]);
   const latestIntake = useRef(intake);
   useEffect(() => { latestIntake.current = intake; }, [intake]);
   const activeProjectMessages = projectChats[currentProjectId] ?? [];
@@ -857,7 +891,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
             if (active) setError(caught instanceof Error ? caught.message : "Could not load saved projects.");
             return [] as DesignSummary[];
           }),
-          apiFetch("/api/projects").then(parseResponse).catch(() => {
+          apiFetch("/api/projects?image_urls=true").then(parseResponse).catch(() => {
             if (active) setDraftError("Could not load projects from the database.");
             return { storage_enabled: null, projects: [] };
           }) as Promise<{ storage_enabled: boolean | null; image_storage_enabled?: boolean; projects: StoredProject[] }>,
@@ -872,7 +906,11 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           if (typeof saved.step !== "number") continue;
           const local = browserDrafts.get(project.project_id);
           if (local && Date.parse(local.updatedAt) > Date.parse(project.updated_at)) continue;
-          const photos = projectList.image_storage_enabled && !saved.photos?.length ? [] : local?.intake.photos ?? [];
+          const photos = saved.photos?.flatMap((photo, index) => {
+            if (typeof photo.dataUrl === "string" && photo.dataUrl) return [photo];
+            const backup = local?.intake.photos[index];
+            return backup?.name === photo.name ? [{ ...photo, dataUrl: backup.dataUrl }] : [];
+          }) ?? local?.intake.photos ?? [];
           browserDrafts.set(project.project_id, {
             ownerId: payload.user.id, id: project.project_id, name: project.project_name,
             updatedAt: project.updated_at, designId: local?.designId,
@@ -882,29 +920,19 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         const mergedDrafts = [...browserDrafts.values()];
         setDrafts(mergedDrafts);
         if (!routeId) return;
-        let draft = browserDrafts.get(routeId);
+        const draft = browserDrafts.get(routeId);
         const storedProject = projectList.projects.find((project) => project.project_id === routeId);
-        if (draft && storedProject && projectList.image_storage_enabled
-          && draft.updatedAt === storedProject.updated_at && storedProject.draft_progress.photos?.length) {
-          try {
-            const remote = await apiFetch(`/api/projects/${encodeURIComponent(routeId)}/draft`).then(parseResponse);
-            const photos = (remote.draft_progress as ProjectDraft["intake"]).photos.filter(
-              (photo) => typeof photo.dataUrl === "string" && photo.dataUrl.startsWith("data:image/"),
-            );
-            if (photos.length) draft = { ...draft, intake: { ...remote.draft_progress, photos } };
-          } catch (caught) {
-            if (active) setRouteError(caught instanceof Error ? caught.message : "Could not load your project photos.");
-            return;
-          }
-          if (!active) return;
-        }
         const saved = remoteDesigns.filter((entry) => entry.project_id === routeId)
           .sort((left, right) => Date.parse(right.generated_at) - Date.parse(left.generated_at))[0];
         const savedId = saved?.design_id ?? draft?.designId;
-        if (draft) restoreIntake(draft.intake);
         if (savedId || (!draft && !storedProject)) {
-          const problem = await loadDesign(savedId ?? routeId);
-          if (active && problem) setRouteError(problem);
+          const problem = await loadDesign(savedId ?? routeId, browserDrafts);
+          if (active && problem) {
+            if (draft) restoreIntake(draft.intake);
+            setRouteError(problem);
+          }
+        } else if (draft) {
+          restoreIntake(draft.intake);
         }
       })
       .catch(() => {
@@ -922,22 +950,25 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       ownerId: homeowner.id, id: activeDraftId, name: design?.project_name ?? projectName,
       updatedAt: new Date().toISOString(), designId: design?.design_id, intake,
     };
+    const writeId = ++latestDraftWrite.current;
     const localSave = writeProjectDraft(draft);
-    const remoteSave = draftWrites.current.then(() => syncDraft(draft));
+    const remoteSave = draftWrites.current.then(() => latestDraftWrite.current === writeId && syncDraft(draft));
     const save = Promise.allSettled([localSave, remoteSave]);
     draftWrites.current = save.then(() => undefined);
     void save.then(([localResult, remoteResult]) => {
-      if (!mounted.current) return;
-      if (localResult.status === "rejected") {
-        setDraftError("This browser could not save your draft locally. Photos may be lost when you leave this page.");
-        return;
-      }
+      if (!mounted.current || latestDraftWrite.current !== writeId) return;
       setDrafts((current) => [...current.filter((entry) => entry.id !== draft.id), draft]);
-      if (remoteResult.status === "rejected") {
+      const synced = remoteResult.status === "fulfilled" && remoteResult.value;
+      if (localResult.status === "rejected" && (!synced || (!imageStorageEnabled && draft.intake.photos.length))) {
+        setDraftError("Could not save all project changes. Check your connection and browser storage.");
+      } else if (remoteResult.status === "rejected") {
         const message = remoteResult.reason instanceof ApiRequestError ? ` ${remoteResult.reason.message}` : "";
-        setDraftError(`Your draft and photos are saved in this browser. Online sync failed.${message}`);
+        setDraftError(`Your draft is saved in this browser. Online sync failed.${message}`);
+      } else if (projectStorageEnabled === null) {
+        setDraftError("Your draft is saved in this browser. Project storage could not be reached.");
       } else {
-        setDraftError("");
+        setDraftError(!imageStorageEnabled && draft.intake.photos.length
+          ? "Project photo storage is unavailable. New photos are saved in this browser." : "");
       }
     });
   }, [authLoading, routeError, activeDraftId, homeowner, design?.design_id, design?.project_name,
@@ -991,7 +1022,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       setSavedDesigns([]);
       return [] as DesignSummary[];
     }
-    const response = await apiFetch("/api/designs");
+    const response = await apiFetch("/api/designs?image_urls=true");
     const payload = await parseResponse(response);
     const designs: DesignSummary[] = payload.designs ?? [];
     setSavedDesigns(designs);
@@ -1007,13 +1038,12 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     setter([...selected, value]);
   }
 
-  async function fileToDataUrl(file: File) {
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
+  function fileToDataUrl(file: File) {
+    const heifExtension = file.name.match(/\.(heic|heif)$/i)?.[1];
+    const image = file.type.startsWith("image/") ? file
+      : heifExtension ? file.slice(0, file.size, `image/${heifExtension.toLowerCase()}`) : null;
+    if (!image) throw new Error("Choose an image file.");
+    return blobToDataUrl(image);
   }
 
   async function handlePhotos(files: FileList | File[] | null) {
@@ -1049,17 +1079,16 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       ownerId: homeowner.id, id: currentProjectId, name: projectName,
       updatedAt: new Date().toISOString(), intake: nextIntake,
     };
-    try {
-      await writeProjectDraft(draft);
-    } catch {
-      throw new Error("This browser could not save the project. Check available browser storage and try again.");
+    const [local, remote] = await Promise.allSettled([writeProjectDraft(draft), syncDraft(draft)]);
+    if (local.status === "rejected" && (remote.status === "rejected" || !remote.value
+      || (!imageStorageEnabled && nextIntake.photos.length))) {
+      throw new Error("Could not save the project. Check your connection or browser storage and try again.");
     }
-    // The project page restores the local draft and syncs it after opening.
     if (mounted.current) router.push(`/project/${encodeURIComponent(draft.id)}`);
   }
 
   async function syncDraft(draft: ProjectDraft) {
-    if (projectStorageEnabled === false) return;
+    if (projectStorageEnabled !== true) return false;
     const response = await apiFetch(`/api/projects/${encodeURIComponent(draft.id)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -1067,60 +1096,75 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         project_name: draft.name,
         draft_progress: {
           ...draft.intake,
-          photos: imageStorageEnabled ? draft.intake.photos : draft.intake.photos.map(({ name, note }) => ({ name, note })),
+          photos: draft.intake.photos.map((photo) => ({
+            name: photo.name,
+            note: photo.note,
+            ...(imageStorageEnabled ? { dataUrl: syncedPhotoUrls.current.get(photo) ?? photo.dataUrl } : {}),
+          })),
         },
       }),
     });
-    await parseResponse(response);
+    const result = await parseResponse(response);
+    const storedPhotos = result.draft_progress?.photos as PhotoNote[] | undefined;
+    draft.intake.photos.forEach((photo, index) => {
+      const url = storedPhotos?.[index]?.dataUrl;
+      if (url?.startsWith("/api/projects/")) syncedPhotoUrls.current.set(photo, url);
+    });
+    return result.storage_enabled === true;
   }
 
-  function restoreIntake(saved: ProjectDraft["intake"]) {
-    setStep(saved.step);
-    setPhotos(saved.photos);
-    setRoomType(saved.roomType);
-    setUnit(saved.unit);
-    setWidthInput(saved.width === 0 ? "" : String(saved.width));
-    setDepthInput(saved.depth === 0 ? "" : String(saved.depth));
-    setHeightInput(saved.height === 0 ? "" : String(saved.height));
-    setBudget(saved.budget);
-    setBudgetInput(saved.budgetInput);
-    setSelectedStyles(saved.selectedStyles);
-    setSelectedPreferences(saved.selectedPreferences);
-    setVastuEnabled(saved.vastuEnabled);
-    setMainDoor(saved.mainDoor);
-    setCompass(saved.compass);
+  function restoreIntake(saved: Partial<ProjectDraft["intake"]>) {
+    if (saved.step !== undefined) setStep(saved.step);
+    if (saved.photos) setPhotos(saved.photos);
+    if (saved.roomType) setRoomType(saved.roomType);
+    if (saved.unit) setUnit(saved.unit);
+    if (saved.widthInput !== undefined || saved.width !== undefined) setWidthInput(saved.widthInput ?? String(saved.width || ""));
+    if (saved.depthInput !== undefined || saved.depth !== undefined) setDepthInput(saved.depthInput ?? String(saved.depth || ""));
+    if (saved.heightInput !== undefined || saved.height !== undefined) setHeightInput(saved.heightInput ?? String(saved.height || ""));
+    if (saved.budget !== undefined) setBudget(saved.budget);
+    if (saved.budgetInput !== undefined || saved.budget !== undefined) setBudgetInput(saved.budgetInput ?? String(saved.budget));
+    setSelectedStyles(restoredStyles(saved.selectedStyles));
+    if (saved.selectedPreferences) setSelectedPreferences(saved.selectedPreferences);
+    if (saved.vastuEnabled !== undefined) setVastuEnabled(saved.vastuEnabled);
+    if (saved.mainDoor) setMainDoor(saved.mainDoor);
+    if (saved.compass) setCompass(saved.compass);
+    if (saved.activeTab) setActiveTab(saved.activeTab);
+    if (saved.selectedRevisionId !== undefined) setSelectedRevisionId(saved.selectedRevisionId);
+    if (saved.chatInput !== undefined) setChatInput(saved.chatInput);
   }
 
-  async function loadDesign(designId: string) {
+  async function loadDesign(designId: string, draftsByProject: Map<string, ProjectDraft>) {
     setLoading(true);
     setError("");
     setWarning("");
     try {
-      const response = await apiFetch(`/api/design/${encodeURIComponent(designId)}`);
+      const response = await apiFetch(`/api/design/${encodeURIComponent(designId)}?image_urls=true`);
       const payload = await parseResponse(response);
-      setDesign(payload.design);
-      setSessionId(payload.design.session_id);
-      setCurrentProjectId(payload.design.project_id);
-      setConceptImage(payload.design.concept_image ?? null);
-      setSelectedRevisionId("");
-      setRoomType(payload.design.room_brief.room_type);
-      setWidthInput(String(payload.design.room_brief.width));
-      setDepthInput(String(payload.design.room_brief.depth));
-      setUnit(payload.design.room_brief.units);
-      setHeightInput(String(payload.design.room_brief.height ?? convertRoomUnit(10, "ft", payload.design.room_brief.units).toFixed(2)));
-      setBudget(payload.design.room_brief.budget_inr);
-      setBudgetInput(String(payload.design.room_brief.budget_inr));
-      setSelectedStyles(payload.design.room_brief.style_words.length ? payload.design.room_brief.style_words : ["Modern"]);
-      setSelectedPreferences(payload.design.room_brief.constraints.length ? payload.design.room_brief.constraints : ["More storage"]);
-      setVastuEnabled(payload.design.room_brief.vastu_enabled);
-      setMainDoor((payload.design.room_brief.main_door_direction ?? "N") as Direction);
-      setCompass((payload.design.room_brief.compass_direction ?? "N") as Direction);
-      updateProjectChat(payload.design.project_id, () => storedMessages(payload.design).length ? storedMessages(payload.design) : [
-        newChatMessage("assistant", `Loaded ${payload.design.project_name}. Ask for a revision to continue this project chat.`),
+      const loaded: BackendDesign = payload.design;
+      const brief = loaded.room_brief;
+      const saved = draftsByProject.get(loaded.project_id)?.intake;
+      const selections = legacySelections(loaded, saved?.selectedStyles);
+      restoreIntake({
+        step: 5, photos: [], roomType: brief.room_type, unit: brief.units,
+        width: brief.width, depth: brief.depth,
+        height: brief.height ?? Number(convertRoomUnit(10, "ft", brief.units).toFixed(2)),
+        budget: brief.budget_inr, vastuEnabled: brief.vastu_enabled,
+        mainDoor: brief.main_door_direction ?? "N", compass: brief.compass_direction ?? "N",
+        activeTab: brief.vastu_enabled ? "vastu" : "shopping", selectedRevisionId: "",
+        ...saved,
+        selectedStyles: selections.selectedStyles,
+        selectedPreferences: saved?.selectedPreferences?.every((preference) => preferenceOptions.includes(preference))
+          ? saved.selectedPreferences : selections.selectedPreferences,
+      });
+      setDesign(loaded);
+      setSessionId(loaded.session_id);
+      setCurrentProjectId(loaded.project_id);
+      setConceptImage(loaded.concept_image ?? null);
+      const messages = storedMessages(loaded);
+      updateProjectChat(loaded.project_id, () => messages.length ? messages : [
+        newChatMessage("assistant", `Loaded ${loaded.project_name}. Ask for a revision to continue this project chat.`),
       ]);
-      setProgress(payload.design.status === "failed" ? "failed" : "passed");
-      setActiveTab(payload.design.room_brief.vastu_enabled ? "vastu" : "shopping");
-      setStep(5);
+      setProgress(loaded.status === "failed" ? "failed" : "passed");
     } catch (caught) {
       setProgress("error");
       return caught instanceof Error ? caught.message : "Could not open this design.";
@@ -1161,14 +1205,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief: roomBrief, user_id: homeowner?.id, project_id: projectId, project_name: projectName }),
       });
-      console.log("sessionResponse");
-      console.log(sessionResponse);
       const sessionPayload = await parseResponse(sessionResponse);
       setSessionId(sessionPayload.session_id);
       setProgress("designing");
 
-      console.log("sessionPayload");
-      console.log(sessionPayload);
 
       const chatResponse = await apiFetch("/api/chat", {
         method: "POST",
@@ -1183,8 +1223,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       setProgress("grounding");
       const chatPayload = await parseResponse(chatResponse);
 
-      console.log("chatPayload");
-      console.log(chatPayload);
 
       const warningArray = [];
 
@@ -1201,8 +1239,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         setWarning(warningString);
       }
 
-      console.log("chatPayload");
-      console.log(chatPayload);
 
       setProgress("checking");
       setDesign(chatPayload.design);
@@ -1273,7 +1309,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
             lifestyle: "homeowner-led design",
           },
           photo_notes: photoNotes,
-          photo_data_urls: photos.map((photo) => photo.dataUrl),
+          photo_data_urls: await Promise.all(photos.slice(0, 2).map((photo) => projectImageDataUrl(photo.dataUrl, API_BASE))),
           revision_text: revisionText,
           finish_schedule: revisionSchedule,
           vastu_enabled: vastuEnabled,
@@ -1773,7 +1809,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                         }}
                       >
                         {photos[0] ? (
-                          <img src={photos[0].dataUrl} alt="Uploaded room photo 1" />
+                          <img src={projectImageSrc(photos[0].dataUrl, API_BASE)} alt="Uploaded room photo 1" />
                         ) : (
                           <span>
                             <strong>Upload photos</strong>
@@ -1783,7 +1819,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                       </button>
                       <div className="ys-photo-strip">
                         {photos.slice(1).map((photo, index) => (
-                          <img key={`${photo.name}-${index}`} src={photo.dataUrl} alt={`Uploaded room photo ${index + 2}`} />
+                          <img key={`${photo.name}-${index}`} src={projectImageSrc(photo.dataUrl, API_BASE)} alt={`Uploaded room photo ${index + 2}`} />
                         ))}
                         {!photos.length && (
                           <div className="ys-photo-empty">Upload photos of your actual room before generating.</div>
@@ -2028,7 +2064,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                     <div><dt>Room type</dt><dd>{roomType.replaceAll("_", " ")}</dd></div>
                     <div><dt>Dimensions</dt><dd>{dimensionsLabel}</dd></div>
                     <div><dt>Style</dt><dd>{selectedStyles.join(", ")}</dd></div>
-                    <div className="ys-review-palette"><dt>Palette</dt><dd>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</dd></div>
+                    <div className="ys-review-palette"><dt>Palette</dt><dd>{leadStylePalette
+                      ? leadStylePalette.palette.map((colour) => <i key={colour.hex} role="img" aria-label={`${colour.name} ${colour.hex}`} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)
+                      : "No style selected"}</dd></div>
                     <div><dt>Preferences</dt><dd>{selectedPreferences.join(", ")}</dd></div>
                     <div><dt>Vastu</dt><dd>{vastuEnabled ? `Enabled · door ${mainDoor} · compass ${compass}` : "Not requested"}</dd></div>
                     <div><dt>Budget</dt><dd>{formatCurrency(budget)}</dd></div>
@@ -2116,41 +2154,25 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                         <p>Generating your room image</p>
                       </div>
                     ) : null}
-                    {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
+                    {!conceptLoading && displayedImageSrc && comparisonImage ? (
                       <div className="concept-comparison" aria-label="Compare the selected design with its previous version">
                         <BeforeAfterSlider
-                          beforeSrc={comparisonImage}
-                          afterSrc={displayedConcept.image_data_url}
+                          beforeSrc={projectImageSrc(comparisonImage, API_BASE)}
+                          afterSrc={displayedImageSrc}
                           beforeAlt={previousConceptImage ? "Previous generated design version" : "Uploaded room before redesign"}
                           afterAlt="Selected generated design version"
                           className="concept-before-after"
                         />
                       </div>
                     ) : null}
-                    {!conceptLoading && displayedConcept?.image_data_url && comparisonImage ? (
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        width: '100%'
-                      }}>
-                        <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
-                          <div className="primary-button">Download Image</div>
-                        </a>
+                    {!conceptLoading && displayedImageSrc && !comparisonImage ? (
+                      <img className="concept-image" src={displayedImageSrc} alt="Generated interior design concept" />
+                    ) : null}
+                    {!conceptLoading && imageDownload ? (
+                      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                        <a className="primary-button" href={imageDownload} download={imageFilename}>Download Image</a>
                       </div>
                     ) : null}
-                    {!conceptLoading && displayedConcept?.image_data_url && !comparisonImage ?
-                      <>
-                        <img className="concept-image" src={displayedConcept.image_data_url} alt="Generated interior design concept" />
-                        <div style={{
-                          display: 'flex',
-                          justifyContent: 'flex-end',
-                          width: '100%'
-                        }}>
-                          <a href={displayedConcept.image_data_url} download={(`${roomType}_${selectedStyles.join("_")}_${selectedPreferences.join("_")}.jpg`).replaceAll(" ", "_").toLowerCase()}>
-                            <div className="primary-button">Download Image</div>
-                          </a>
-                        </div>
-                      </> : null}
                     {!conceptLoading && design && !hasConceptImage ? (
                       <p className="workspace-empty-state">
                         {displayedConcept?.mode === "generated"
@@ -2172,7 +2194,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                         <div className="design-palette-summary">
                           <span>Colour direction</span>
                           <strong>{selectedStyles.slice(0, 2).join(" + ")}</strong>
-                          <div>{stylePalettes[0]?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</div>
+                          <div>{leadStylePalette?.palette.map((colour) => <i key={colour.hex} style={{ backgroundColor: colour.hex }} title={`${colour.name} ${colour.hex}`} />)}</div>
                         </div>
                         <button type="button" className={vastuEnabled ? "vastu-summary active" : "vastu-summary"} onClick={showVastuResults} disabled={!vastuEnabled}>
                           <span>Vastu score</span><strong>{vastuEnabled ? `${vastuScore}/100` : "Off"}</strong><small>{vastuEnabled ? "View placement plan" : "Not requested"}</small>
@@ -2194,7 +2216,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                               className={revision.revision_id === selectedRevision?.revision_id ? "active" : ""}
                               onClick={() => setSelectedRevisionId(revision.revision_id)}
                             >
-                              <img src={revision.image_data_url ?? "/product-placeholder.svg"} alt="" />
+                              <img src={projectImageSrc(revision.image_data_url ?? "/product-placeholder.svg", API_BASE)} alt="" />
                               <span><strong>{revision.label}</strong><small>{revision.revision_text}</small></span>
                             </button>
                           ))}
@@ -2347,10 +2369,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                               <article key={item.category}>
                                 <div className="finish-heading"><span>{item.category}</span><i style={{ backgroundColor: item.hex }} aria-label={`${item.colourName} ${item.hex}`} /></div>
                                 <h3>{item.recommendation}</h3>
-                                {visualCategory && displayedConcept?.image_data_url ? (
+                                {visualCategory && displayedImageSrc ? (
                                   <details className="finish-visual-disclosure">
                                     <summary>View {visualLabel} in design</summary>
-                                    <DesignElementPreview imageSrc={displayedConcept.image_data_url} crop={item.imageCrop} alt={`${item.category} shown in the selected design`} />
+                                    <DesignElementPreview imageSrc={displayedImageSrc} crop={item.imageCrop} alt={`${item.category} shown in the selected design`} />
                                   </details>
                                 ) : null}
                                 <p className="finish-colour"><b>{item.colourName}</b><code>{item.hex}</code></p>

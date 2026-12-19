@@ -5881,12 +5881,14 @@ body:has(.ys-landing) .site-header {
 
 .ys-review-card .ys-review-palette dd {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
 }
 
 .ys-review-palette i {
   display: block;
+  flex-shrink: 0;
   width: 24px;
   height: 24px;
   border: 1px solid rgba(20, 30, 24, 0.12);

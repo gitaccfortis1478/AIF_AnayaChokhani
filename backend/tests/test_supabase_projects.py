@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from formaos.api.supabase_projects import SupabaseProjectStore, restore_images
 from formaos.api.r2_images import R2ImageStore
@@ -93,6 +94,12 @@ def test_design_round_trip_uses_project_owner(store_for, use_r2):
         }
     store.save_design(design, summary)
     assert store.get_design("design-1", "other-owner") is None
+    if use_r2:
+        assert store.get_design("design-1", "other-owner", image_urls=True) is None
+        url = store.get_design("design-1", "owner-1", image_urls=True)["concept_image"]["image_data_url"]
+        assert url.startswith("/api/projects/project-1/images/")
+        assert store.list_designs("owner-1", preview_only=True, image_urls=True)[0]["concept_image"]["image_data_url"] == url
+        store.images.client.get_object.assert_not_called()
     remote = store.get_design("design-1", "owner-1")
     if use_r2:
         assert remote["concept_image"]["image_data_url"] == image
@@ -119,7 +126,9 @@ def test_restore_images_matches_concept_revisions_after_history_changes():
     }
 
 
-def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for):
+def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for, monkeypatch):
+    from formaos.api import main
+
     original = "data:image/png;base64,cGhvdG8="
     r2 = R2ImageStore("https://r2.example.test", "images", "test-key", "test-secret")
     r2.client = Mock()
@@ -127,7 +136,8 @@ def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for):
     project = {"project_id": "project-1", "project_name": "Living room", "draft_progress": {}}
 
     def send(request):
-        assert request.url.params["user_id"] == "eq.owner-1"
+        if request.url.params["user_id"] != "eq.owner-1":
+            return httpx.Response(200, json=[])
         if request.method == "PATCH":
             project.update(json.loads(request.content))
             assert original not in request.content.decode()
@@ -135,13 +145,38 @@ def test_r2_draft_round_trip_keeps_bytes_out_of_supabase(store_for):
 
     store = store_for(send)
     store.images = r2
-    draft = {"step": 2, "photos": [{"name": "room.png", "dataUrl": original}]}
-    store.save_draft("project-1", "owner-1", "Living room", draft)
+    draft = {
+        "step": 2, "selectedStyles": ["Japandi", "Minimal"], "selectedPreferences": ["Smart lighting"],
+        "photos": [{"name": "room.png", "dataUrl": original}],
+    }
+    linked_draft = store.save_draft("project-1", "owner-1", "Living room", draft)
+    url = linked_draft["photos"][0]["dataUrl"]
+    assert url.startswith("/api/projects/project-1/images/")
+    assert store.save_draft("project-1", "owner-1", "Living room", linked_draft) == linked_draft
+    r2.client.put_object.assert_called_once()
 
     assert store.list_projects("owner-1")[0]["draft_progress"]["photos"] == [{"name": "room.png"}]
+    assert store.list_projects("owner-1", image_urls=True)[0]["draft_progress"] == linked_draft
     r2.client.get_object.assert_not_called()
-    assert store.get_draft("project-1", "owner-1") == draft
+
+    auth = Mock()
+    auth.user_for_token.side_effect = lambda token: {"id": token} if token else None
+    monkeypatch.setattr(main, "auth_store", auth)
+    monkeypatch.setattr(main, "project_store", store)
+    client = TestClient(main.app)
+    assert client.get(url).status_code == 401
+    client.cookies.set(main.AUTH_COOKIE_NAME, "other-owner")
+    assert client.get(url).status_code == 404
+    r2.client.get_object.assert_not_called()
+
+    client.cookies.set(main.AUTH_COOKIE_NAME, "owner-1")
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.content == b"photo"
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == "private, no-store"
     upload = r2.client.put_object.call_args.kwargs
     assert upload["Body"] == b"photo"
     assert upload["Key"].startswith(r2.prefix("owner-1", "project-1"))
     r2.client.get_object.assert_called_once_with(Bucket="images", Key=upload["Key"])
+    assert store.get_draft("project-1", "owner-1") == draft

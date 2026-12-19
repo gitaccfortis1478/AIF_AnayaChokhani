@@ -134,7 +134,8 @@ Seeding upserts by item ID. Run it again when catalogue rows change. Removed CSV
 remain in the table until removed explicitly. Set `CATALOGUE_VECTOR_STORE=pgvector`
 on the backend after the smoke checks pass.
 
-In Cloudflare, create a private R2 bucket, such as `myspace-project-images`. Create an R2
+In Cloudflare, create a private R2 bucket, such as `myspace-project-images`, with public
+access and public custom domains disabled. Create an R2
 API token with **Object Read & Write** access restricted to that bucket. Copy the account's
 S3 endpoint URL, access key ID and secret access key to the backend's Render environment:
 
@@ -165,7 +166,10 @@ services with the updated settings.
 
 To verify image storage, sign in, create a project with a room photo, generate an image,
 and reopen the project in another browser with the same account. Generated images and
-draft photos are written to R2 on save. Keep the existing backend disk and browser
+draft photos are written to R2 on save, with object references in Supabase. Workspace
+image URLs point to the backend, which checks the signed-in project owner on each request.
+Opening an image URL while signed out or from a different account should deny access.
+Keep the existing backend disk and browser
 drafts for older images until those projects have been saved with R2 enabled. Project
 deletion removes the Supabase references. The private R2 objects remain in the bucket.
 

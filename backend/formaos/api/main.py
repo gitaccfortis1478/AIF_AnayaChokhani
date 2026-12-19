@@ -84,6 +84,7 @@ if AUTH_STORE_PATH.exists():
     AUTH_STORE_PATH.parent.chmod(0o700)
     AUTH_STORE_PATH.chmod(0o600)
 AUTH_COOKIE_NAME = "formaos_session"
+PRIVATE_CACHE_CONTROL = "private, no-store"
 AUTH_SESSION_DAYS = 30
 GOOGLE_NONCE_COOKIE = "formaos_google_nonce"
 FRONTEND_ORIGINS = [origin.strip().rstrip("/") for origin in os.environ.get(
@@ -697,26 +698,27 @@ def summarize_design(design: dict[str, Any]) -> DesignSummary:
     )
 
 
-def stored_designs(owner_id: str | None, project_id: str | None = None, *, preview_only: bool = False) -> list[dict[str, Any]]:
+def stored_designs(owner_id: str | None, project_id: str | None = None, *, preview_only: bool = False,
+                   image_urls: bool = False) -> list[dict[str, Any]]:
     local = {
         str(design["design_id"]): design for design in design_store.values()
         if (owner_id is None or design.get("user_id") == owner_id)
         and (project_id is None or (design.get("project_id") or design.get("session_id")) == project_id)
     }
     if project_store is not None and owner_id is not None:
-        for design in project_store.list_designs(owner_id, project_id, preview_only=preview_only):
+        for design in project_store.list_designs(owner_id, project_id, preview_only=preview_only, image_urls=image_urls):
             design_id = design["design_id"]
             local[design_id] = restore_images(design, local.get(design_id))
     return list(local.values())
 
 
-def get_owned_design(design_id: str, request: Request) -> dict[str, Any]:
+def get_owned_design(design_id: str, request: Request, *, image_urls: bool = False) -> dict[str, Any]:
     user = request_user(request)
     local = design_store.get(design_id)
     if local and user and local.get("user_id") != user["id"]:
         local = None
     if project_store is not None and user:
-        remote = project_store.get_design(design_id, user["id"])
+        remote = project_store.get_design(design_id, user["id"], image_urls=image_urls)
         if remote:
             return restore_images(remote, local)
     if local is None:
@@ -898,11 +900,11 @@ def concept_history_with_current(design: dict[str, Any] | None) -> list[dict[str
     return history
 
 
-def project_concept_history(design: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def project_concept_history(design: dict[str, Any], *, image_urls: bool = False) -> tuple[list[dict[str, Any]], list[str]]:
     project_id = str(design.get("project_id") or design.get("session_id"))
     owner_id = design.get("user_id")
     project_designs = sorted(
-        stored_designs(owner_id, project_id),
+        stored_designs(owner_id, project_id, image_urls=image_urls),
         key=lambda candidate: str(candidate.get("generated_at") or ""),
     )
     merged: list[dict[str, Any]] = []
@@ -1920,12 +1922,15 @@ def chat(payload: ChatRequest, request: Request) -> ChatResponse:
 @app.get("/api/designs", response_model=DesignListResponse)
 def list_designs(
     request: Request,
+    response: Response,
     user_id: str | None = Query(default=None, min_length=1, max_length=120),
     project_id: str | None = Query(default=None, min_length=1, max_length=120),
+    image_urls: bool = False,
 ) -> DesignListResponse:
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
     signed_in_user = request_user(request)
     owner_id = signed_in_user["id"] if signed_in_user else user_id
-    designs = stored_designs(owner_id, project_id, preview_only=True)
+    designs = stored_designs(owner_id, project_id, preview_only=True, image_urls=image_urls)
     summaries = sorted(
         (summarize_design(design) for design in designs),
         key=lambda summary: summary.generated_at,
@@ -1935,35 +1940,54 @@ def list_designs(
 
 
 @app.get("/api/projects")
-def list_projects(request: Request) -> dict[str, Any]:
+def list_projects(request: Request, response: Response, image_urls: bool = False) -> dict[str, Any]:
     user = authenticated_user(request)
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
     return {
         "storage_enabled": project_store is not None,
         "image_storage_enabled": project_store is not None and project_store.images is not None,
-        "projects": project_store.list_projects(user["id"]) if project_store is not None else [],
+        "projects": project_store.list_projects(user["id"], image_urls=image_urls) if project_store is not None else [],
     }
 
 
 @app.get("/api/projects/{project_id}/draft")
-def get_project_draft(project_id: str, request: Request) -> dict[str, Any]:
+def get_project_draft(project_id: str, request: Request, response: Response) -> dict[str, Any]:
     user = authenticated_user(request)
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
     if project_store is None:
         raise typed_error(404, "not_found", "Project not found.")
     return {"draft_progress": project_store.get_draft(project_id, user["id"])}
 
 
 @app.put("/api/projects/{project_id}")
-def save_project_draft(project_id: str, payload: ProjectDraftRequest, request: Request) -> dict[str, bool]:
+def save_project_draft(project_id: str, payload: ProjectDraftRequest, request: Request, response: Response) -> dict[str, Any]:
     user = authenticated_user(request)
-    if project_store is not None:
-        project_store.save_draft(project_id, user["id"], payload.project_name.strip(), payload.draft_progress)
-    return {"storage_enabled": project_store is not None}
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    if project_store is None:
+        return {"storage_enabled": False}
+    draft = project_store.save_draft(project_id, user["id"], payload.project_name.strip(), payload.draft_progress)
+    return {"storage_enabled": True, "draft_progress": draft}
+
+
+@app.get("/api/projects/{project_id}/images/{name}")
+def get_project_image(project_id: str, name: str, request: Request, download: str | None = None) -> Response:
+    user = authenticated_user(request)
+    image = project_store.read_image(project_id, user["id"], name) if project_store is not None else None
+    headers = {"Cache-Control": PRIVATE_CACHE_CONTROL}
+    if image is None:
+        raise HTTPException(404, detail="Project image not found.", headers=headers)
+    content_type, content = image
+    headers.update({"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'"})
+    if download:
+        filename = re.sub(r"[^a-zA-Z0-9._-]", "_", download)[:120]
+        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return Response(content, media_type=content_type, headers=headers)
 
 
 @app.delete("/api/projects/{project_id}", response_model=DeleteProjectResponse)
 def delete_project(project_id: str, request: Request) -> DeleteProjectResponse:
     user = authenticated_user(request)
-    deleted_designs = stored_designs(user["id"], project_id)
+    deleted_designs = stored_designs(user["id"], project_id, image_urls=True)
     deleted_project = project_store is not None and project_store.delete_project(project_id, user["id"])
     if not deleted_designs and not deleted_project:
         raise typed_error(404, "not_found", "project not found")
@@ -1979,8 +2003,9 @@ def delete_project(project_id: str, request: Request) -> DeleteProjectResponse:
 
 
 @app.get("/api/design/{design_id}", response_model=DesignResponse)
-def get_design(design_id: str, request: Request) -> DesignResponse:
-    stored_design = get_owned_design(design_id, request)
+def get_design(design_id: str, request: Request, response: Response, image_urls: bool = False) -> DesignResponse:
+    response.headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
+    stored_design = get_owned_design(design_id, request, image_urls=image_urls)
     design = deepcopy(stored_design)
     grounded_slots = list(design.get("grounder_output", {}).get("grounded_slots", []))
     failed_slots = [slot for slot in grounded_slots if not slot.get("selected_item")]
@@ -2011,7 +2036,7 @@ def get_design(design_id: str, request: Request) -> DesignResponse:
             design["critic_verdict"] = refreshed_verdict
         if refreshed_verdict.get("passed") and design.get("status") == "failed":
             design["status"] = "passed"
-    history, recovered_sources = project_concept_history(design)
+    history, recovered_sources = project_concept_history(design, image_urls=image_urls)
     changed = (
         design.get("critic_verdict") != stored_design.get("critic_verdict")
         or design.get("grounder_output") != stored_design.get("grounder_output")
@@ -2024,7 +2049,11 @@ def get_design(design_id: str, request: Request) -> DesignResponse:
         design["source_images"] = recovered_sources[:2]
         changed = True
     if changed:
-        save_design(design_id, design)
+        images = project_store.images if project_store is not None else None
+        persisted = images.decode(
+            design, design["user_id"], design["project_id"], resolve_image_urls=True,
+        ) if image_urls and images else design
+        save_design(design_id, persisted)
     return DesignResponse(design=design)
 
 
@@ -2052,7 +2081,7 @@ async def create_concept_image(payload: ConceptImageRequest, request: Request) -
     if existing_design and uploaded_sources:
         existing_design["source_images"] = uploaded_sources[:2]
         save_design(str(existing_design["design_id"]), existing_design)
-    saved_sources = list((existing_design or {}).get("source_images") or [])
+    saved_sources = [image for image in (existing_design or {}).get("source_images") or [] if image]
     source_images = uploaded_sources[:2] or saved_sources[:2]
     history = list((existing_design or {}).get("concept_history") or [])
     base_revision = next(

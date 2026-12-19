@@ -7,6 +7,7 @@ import os
 import re
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -49,8 +50,13 @@ class R2ImageStore:
         scope = hashlib.sha256(json.dumps([owner_id, project_id]).encode()).hexdigest()
         return f"project-images/{scope}/"
 
-    def encode(self, value: Any, owner_id: str, project_id: str) -> Any:
+    @staticmethod
+    def image_path(project_id: str) -> str:
+        return f"/api/projects/{quote(project_id, safe='')}/images/"
+
+    def encode(self, value: Any, owner_id: str, project_id: str, *, allow_image_urls: bool = False) -> Any:
         prefix = self.prefix(owner_id, project_id)
+        image_path = self.image_path(project_id)
         uploaded: set[str] = set()
 
         def visit(node: Any) -> Any:
@@ -60,7 +66,13 @@ class R2ImageStore:
                 return {key: visit(item) for key, item in node.items()}
             if isinstance(node, list):
                 return [visit(item) for item in node]
-            if not isinstance(node, str) or not node.startswith("data:image/"):
+            if not isinstance(node, str):
+                return node
+            if allow_image_urls and node.startswith(image_path):
+                name = node.removeprefix(image_path)
+                if OBJECT_NAME.fullmatch(name):
+                    return {MARKER: name}
+            if not node.lower().startswith("data:image/"):
                 return node
             match = DATA_URL.fullmatch(node)
             try:
@@ -76,36 +88,63 @@ class R2ImageStore:
                 uploaded.add(name)
             return {MARKER: name}
 
-        return self._visit(visit, value)
+        return self._r2_request(lambda: visit(value))
 
-    def decode(self, value: Any, owner_id: str, project_id: str) -> Any:
-        prefix = self.prefix(owner_id, project_id)
+    def decode(self, value: Any, owner_id: str, project_id: str, *, image_urls: bool = False,
+               resolve_image_urls: bool = False) -> Any:
+        image_path = self.image_path(project_id)
         downloaded: dict[str, str] = {}
 
         def visit(node: Any) -> Any:
             if isinstance(node, list):
                 return [visit(item) for item in node]
-            if not isinstance(node, dict):
+            if isinstance(node, dict):
+                name = node.get(MARKER)
+                if len(node) != 1 or not isinstance(name, str) or not OBJECT_NAME.fullmatch(name):
+                    return {key: visit(item) for key, item in node.items()}
+            elif resolve_image_urls and isinstance(node, str) and node.startswith(image_path):
+                name = node.removeprefix(image_path)
+                if not OBJECT_NAME.fullmatch(name):
+                    return node
+            else:
                 return node
-            name = node.get(MARKER)
-            if len(node) != 1 or not isinstance(name, str) or not OBJECT_NAME.fullmatch(name):
-                return {key: visit(item) for key, item in node.items()}
+            if image_urls:
+                return image_path + name
             if name not in downloaded:
-                obj = self.client.get_object(Bucket=self.bucket, Key=prefix + name)
-                stream = obj["Body"]
-                try:
-                    data = base64.b64encode(stream.read()).decode("ascii")
-                finally:
-                    stream.close()
-                downloaded[name] = f"data:{obj['ContentType']};base64,{data}"
+                image = self.read(owner_id, project_id, name)
+                if image is None:
+                    return None
+                content_type, body = image
+                data = base64.b64encode(body).decode("ascii")
+                downloaded[name] = f"data:{content_type};base64,{data}"
             return downloaded[name]
 
-        return self._visit(visit, value)
+        return visit(value)
+
+    def read(self, owner_id: str, project_id: str, name: str) -> tuple[str, bytes] | None:
+        if not OBJECT_NAME.fullmatch(name):
+            return None
+        key = self.prefix(owner_id, project_id) + name
+
+        def download() -> tuple[str, bytes] | None:
+            try:
+                obj = self.client.get_object(Bucket=self.bucket, Key=key)
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") in {"NoSuchKey", "NotFound", "404"}:
+                    return None
+                raise
+            stream = obj["Body"]
+            try:
+                return obj["ContentType"], stream.read()
+            finally:
+                stream.close()
+
+        return self._r2_request(download)
 
     @staticmethod
-    def _visit(visit: Callable[[Any], Any], value: Any) -> Any:
+    def _r2_request(operation: Callable[[], Any]) -> Any:
         try:
-            return visit(value)
+            return operation()
         except (BotoCoreError, ClientError) as exc:
             logger.warning("R2 image request failed (%s)", type(exc).__name__)
             raise HTTPException(503, detail={
