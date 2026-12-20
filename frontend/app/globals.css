@@ -4499,6 +4499,51 @@ body:has(.ys-landing) .site-header {
   font-weight: 750;
 }
 
+.ys-vastu-info {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -8px;
+  border-radius: 50%;
+  color: var(--ys-green);
+}
+
+.ys-vastu-info:hover,
+.ys-vastu-info:focus-visible {
+  background: var(--ys-cream);
+  outline: 2px solid currentColor;
+}
+
+.ys-clarification {
+  max-width: 740px;
+  margin: clamp(16px, 5vw, 70px) auto;
+  padding: clamp(24px, 6vw, 64px);
+  border: 1px solid var(--ys-line);
+  border-radius: 24px;
+  background: var(--ys-paper);
+}
+
+.ys-clarification h1 {
+  margin: 36px 0 20px;
+  font: 500 clamp(2rem, 5vw, 3rem)/1.12 Georgia, serif;
+}
+
+.ys-clarification h2 {
+  margin: 28px 0 8px;
+  color: var(--ys-green);
+  font-size: 1.15rem;
+}
+
+.ys-clarification p {
+  line-height: 1.7;
+  color: #514c46;
+}
+
+.ys-clarification .ys-outline-button {
+  margin-top: 32px;
+}
+
 .ys-benefits span::before {
   display: grid;
   width: 34px;
