@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-type Profile = { name: string; picture?: string | null };
+import { AccountMenu, type StoredHomeowner as Profile } from "./AccountMenu";
+
+const UpdateSession = createContext<(user: Profile) => void>(() => {});
 const Session = createContext<Profile | null | undefined>(undefined);
 
 export function HomeSession({ children }: { children: ReactNode }) {
@@ -34,12 +36,12 @@ export function HomeSession({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", onShow);
     };
   }, []);
-  return <Session.Provider value={user}>{children}</Session.Provider>;
+  return <Session.Provider value={user}><UpdateSession.Provider value={setUser}>{children}</UpdateSession.Provider></Session.Provider>;
 }
 
 export function HomeAccount() {
   const user = useContext(Session);
-  const [failedPhoto, setFailedPhoto] = useState<string>();
+  const setUser = useContext(UpdateSession);
   if (user === undefined) return <div className="ys-account-loading" aria-busy="true" />;
   if (!user) return (
     <div>
@@ -47,14 +49,7 @@ export function HomeAccount() {
       <Link className="ys-solid-button" href="/login">Get started</Link>
     </div>
   );
-  return (
-    <Link className="ys-home-account" href="/workspace" aria-label={`Open workspace for ${user.name}`}>
-      {user.picture && user.picture !== failedPhoto
-        ? <img className="ys-user-avatar" src={user.picture} alt="" referrerPolicy="no-referrer" onError={() => setFailedPhoto(user.picture ?? undefined)} />
-        : <span className="ys-user-avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>}
-      <span>{user.name}</span>
-    </Link>
-  );
+  return <AccountMenu key={user.id} homeowner={user} onSave={setUser} />;
 }
 
 export function StartDesigning() {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
+import { AccountMenu, units, type StoredHomeowner } from "./AccountMenu";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import { ZoneGrid, type ZoneGridItem } from "./ZoneGrid";
 import { roomDimensionFieldErrors, convertRoomUnit } from "./roomDimensions";
 
 const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "C"] as const;
-const units = ["ft", "m", "cm"] as const;
+
 const progressStates = ["planning", "designing", "grounding", "checking", "revising", "passed", "failed", "error"] as const;
 const tabs = ["shopping", "vastu"] as const;
 const wizardSteps = ["Space", "Style", "Preferences", "Vastu", "Budget", "Review"] as const;
@@ -123,22 +124,6 @@ type DesignSummary = {
   style_words: string[];
   preview_image_data_url?: string | null;
   preview_image_path?: string | null;
-};
-
-type StoredHomeowner = {
-  id: string;
-  name: string;
-  email: string;
-  location?: string;
-  home_type?: string;
-  preferred_units?: Unit;
-};
-
-type ProfileDraft = {
-  name: string;
-  location: string;
-  homeType: string;
-  preferredUnits: Unit;
 };
 
 type PhotoNote = {
@@ -672,10 +657,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const presetBudgetNumber = 245000;
   const router = useRouter();
   const [homeowner, setHomeowner] = useState<StoredHomeowner | null>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileError, setProfileError] = useState("");
-  const [profileDraft, setProfileDraft] = useState<ProfileDraft>({ name: "", location: "", homeType: "apartment", preferredUnits: "ft" });
   const [authLoading, setAuthLoading] = useState(true);
   const [drafts, setDrafts] = useState<ProjectDraft[]>([]);
   const [storedProjects, setStoredProjects] = useState<StoredProject[]>([]);
@@ -1620,49 +1601,6 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     }
   }
 
-  async function signOut() {
-    await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-    router.replace("/");
-  }
-
-  function openProfile() {
-    if (!homeowner) return;
-    setProfileDraft({
-      name: homeowner.name,
-      location: homeowner.location ?? "",
-      homeType: homeowner.home_type ?? "apartment",
-      preferredUnits: homeowner.preferred_units && units.includes(homeowner.preferred_units) ? homeowner.preferred_units : "ft",
-    });
-    setProfileError("");
-    setProfileOpen(true);
-  }
-
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setProfileSaving(true);
-    setProfileError("");
-    try {
-      const response = await apiFetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: profileDraft.name.trim(),
-          location: profileDraft.location.trim(),
-          home_type: profileDraft.homeType,
-          preferred_units: profileDraft.preferredUnits,
-        }),
-      });
-      const payload = await parseResponse(response);
-      setHomeowner(payload.user);
-      if (!design) setUnit(payload.user.preferred_units);
-      setProfileOpen(false);
-    } catch (caught) {
-      setProfileError(caught instanceof Error ? caught.message : "Could not update your profile.");
-    } finally {
-      setProfileSaving(false);
-    }
-  }
-
   async function nextStep(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (draftAction.current || step >= wizardSteps.length - 1) return;
@@ -1714,13 +1652,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           <img className="ys-logo-image" src="/myspace-logo.png" alt="" />
           <strong>MySpace</strong>
         </Link>
-        <div className="ys-user-mini">
-          <button className="ys-profile-trigger" type="button" onClick={openProfile} aria-label="Edit homeowner profile">
-            <span className="ys-user-avatar" aria-hidden="true">{homeowner.name.slice(0, 1).toUpperCase()}</span>
-            <span><strong>{homeowner.name}</strong><small>{homeowner.location || homeowner.email}</small></span>
-          </button>
-          <button className="ys-signout-button" type="button" onClick={signOut}>Sign out</button>
-        </div>
+        <AccountMenu homeowner={homeowner} onSave={(user) => {
+          setHomeowner(user);
+          if (!design && user.preferred_units) setUnit(user.preferred_units);
+        }} />
       </div>
 
       <div className="ys-product-layout">
@@ -2392,31 +2327,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           </>}
         </div>
       </div>
-      {profileOpen ? (
-        <div className="ys-profile-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileOpen(false); }}>
-          <section className="ys-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title">
-            <div className="ys-profile-heading">
-              <div><span className="eyebrow">Homeowner account</span><h2 id="profile-title">Edit profile</h2></div>
-              <button type="button" onClick={() => setProfileOpen(false)} aria-label="Close profile">×</button>
-            </div>
-            <form onSubmit={saveProfile}>
-              <label>Full name<input required minLength={2} maxLength={80} value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} /></label>
-              <label>Email address<input type="email" value={homeowner.email} disabled aria-describedby="profile-email-note" /></label>
-              <small id="profile-email-note">Your email remains the sign-in identifier.</small>
-              <label>Location<input maxLength={120} value={profileDraft.location} onChange={(event) => setProfileDraft((current) => ({ ...current, location: event.target.value }))} placeholder="City, state or region" /></label>
-              <label>Home type<select value={profileDraft.homeType} onChange={(event) => setProfileDraft((current) => ({ ...current, homeType: event.target.value }))}><option value="apartment">Apartment</option><option value="house">House</option><option value="condo">Condo</option><option value="townhouse">Townhouse</option><option value="other">Other</option></select></label>
-              <fieldset>
-                <legend>Preferred measurements</legend>
-                <div className="ys-profile-units">
-                  {units.map((option) => <label key={option} className={profileDraft.preferredUnits === option ? "selected" : ""}><input type="radio" name="preferred-units" value={option} checked={profileDraft.preferredUnits === option} onChange={() => setProfileDraft((current) => ({ ...current, preferredUnits: option }))} />{option}</label>)}
-                </div>
-              </fieldset>
-              {profileError ? <p className="workspace-error" role="alert">{profileError}</p> : null}
-              <div className="ys-profile-actions"><button className="secondary-button" type="button" onClick={() => setProfileOpen(false)}>Cancel</button><button className="primary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving..." : "Save profile"}</button></div>
-            </form>
-          </section>
-        </div>
-      ) : null}
+
     </section>
   );
 }

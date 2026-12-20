@@ -222,8 +222,10 @@ test("account and project access use backend sessions instead of editable browse
   assert.match(apiMain, /pbkdf2_hmac/);
   assert.match(apiMain, /authenticated_user/);
   assert.match(apiMain, /@app\.patch\("\/api\/auth\/profile"/);
-  assert.match(workspace, /\/api\/auth\/profile/);
-  assert.match(workspace, /Save profile/);
+  const account = readFileSync("frontend/app/components/AccountMenu.tsx", "utf8");
+  assert.match(workspace, /<AccountMenu/);
+  assert.match(account, /\/api\/auth\/profile/);
+  assert.match(account, /Save profile/);
   assert.match(workspace, /preferred_units/);
   assert.match(workspace, /homeowner_location/);
   assert.match(workspace, /finish_schedule/);
