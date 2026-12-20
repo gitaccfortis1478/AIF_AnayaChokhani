@@ -5529,6 +5529,21 @@ body:has(.ys-landing) .site-header {
   gap: 28px;
 }
 
+.ys-vastu-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ys-vastu-title h1 {
+  margin: 0;
+}
+
+.ys-vastu-title .ys-benefit-info {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
 .ys-vastu-toggle {
   display: grid;
   grid-template-columns: auto auto;

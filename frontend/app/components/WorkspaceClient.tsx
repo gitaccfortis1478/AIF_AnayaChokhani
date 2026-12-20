@@ -1921,7 +1921,19 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                       We do not apply these rules unless the user explicitly enables Vastu guidance in the room brief.
                     </div>
                     <div className="ys-vastu-step-heading">
-                      <div className="eyebrow-container"><span className="eyebrow">Placement intelligence</span><h1 style={{ marginBottom: '0px' }}>Design with Vastu guidance?</h1><p>Set the room orientation used for furniture placement and the final Vastu score.</p></div>
+                      <div className="eyebrow-container">
+                        <span className="eyebrow">Placement intelligence</span>
+                        <div className="ys-vastu-title">
+                          <h1>Design with Vastu guidance?</h1>
+                          <Link className="ys-benefit-info" href="/clarifications-about-vastu" aria-label="How MySpace uses Vastu and its limitations">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="10" />
+                              <path d="M12 11v6M12 7.5v.1" />
+                            </svg>
+                          </Link>
+                        </div>
+                        <p>Set the room orientation used for furniture placement and the final Vastu score.</p>
+                      </div>
                       <label className="ys-vastu-toggle">
                         <input type="checkbox" checked={vastuEnabled} onChange={(event) => setVastuEnabled(event.target.checked)} />
                         <span aria-hidden="true" />
