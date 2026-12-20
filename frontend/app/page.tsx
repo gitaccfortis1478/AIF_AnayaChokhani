@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeAccount, HomeSession, StartDesigning } from "./components/HomeSession";
 import { BeforeAfterSlider } from "./components/BeforeAfterSlider";
 
 const steps = [
@@ -9,8 +10,8 @@ const steps = [
 ];
 
 const benefits = [
-  ["Tag", "Real items"],
-  ["Leaf", "Vastu aware"],
+  ["Tag", "Real items", "/clarifications-about-real-items", "How MySpace uses real products in room images"],
+  ["Leaf", "Vastu aware", "/clarifications-about-vastu", "How MySpace uses Vastu and its limitations"],
   ["Wallet", "Budget smart"],
 ];
 
@@ -31,6 +32,7 @@ const features = [
 export default function OverviewPage() {
   return (
     <main className="ys-landing">
+      <HomeSession>
       <section className="ys-landing-card">
         <header className="ys-landing-nav">
           <Link className="ys-logo" href="/" aria-label="MySpace home">
@@ -44,10 +46,7 @@ export default function OverviewPage() {
             <a href="#pricing">Pricing</a>
             <a href="#about">About us</a>
           </nav>
-          <div>
-            <Link className="ys-outline-button" href="/login?next=/workspace">Log in</Link>
-            <Link className="ys-solid-button" href="/login?next=/workspace">Get started</Link>
-          </div>
+          <HomeAccount />
         </header>
 
         <div className="ys-hero-grid">
@@ -58,15 +57,15 @@ export default function OverviewPage() {
               designs with real furniture that fit your home.
             </p>
             <div className="ys-hero-actions">
-              <Link className="ys-solid-button large" href="/login?next=/workspace">Start designing</Link>
+              <StartDesigning />
               <Link className="ys-outline-button large" href="#how">See how it works</Link>
             </div>
             <div className="ys-benefits">
-              {benefits.map(([icon, label]) => (
+              {benefits.map(([icon, label, href, infoLabel]) => (
                 <span key={label} data-icon={icon}>
                   {label}
-                  {label === "Vastu aware" && (
-                    <Link className="ys-vastu-info" href="/clarifications-about-vastu" aria-label="How MySpace uses Vastu and its limitations">
+                  {href && (
+                    <Link className="ys-benefit-info" href={href} aria-label={infoLabel}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="10" />
                         <path d="M12 11v6M12 7.5v.1" />
@@ -146,7 +145,7 @@ export default function OverviewPage() {
               your room, generate a design, and review the itemized plan.
             </p>
           </div>
-          <Link className="ys-solid-button large" href="/login?next=/workspace">Start designing</Link>
+          <StartDesigning />
         </section>
 
         <section className="ys-landing-section ys-about-section" id="about">
@@ -160,6 +159,7 @@ export default function OverviewPage() {
           </p>
         </section>
       </section>
+      </HomeSession>
     </main>
   );
 }

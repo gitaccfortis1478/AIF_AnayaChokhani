@@ -32,6 +32,22 @@ def signin(client):
     return client.post("/api/auth/google", json={"credential": "google-token"}, headers=ORIGIN)
 
 
+def test_profile_photo_follows_google_session(google_client, monkeypatch):
+    photo = "https://lh3.googleusercontent.com/a/example=s96-c"
+    claims_for(google_client, monkeypatch, picture=photo)
+    assert signin(google_client).json()["user"]["picture"] == photo
+    me = google_client.get("/api/auth/me")
+    assert me.json()["user"]["picture"] == photo
+    assert "no-store" in me.headers["cache-control"]
+    claims_for(google_client, monkeypatch, picture="https://example.org/photo")
+    assert signin(google_client).status_code == 200
+    assert "picture" not in google_client.get("/api/auth/me").json()["user"]
+    claims_for(google_client, monkeypatch, picture=photo)
+    assert signin(google_client).status_code == 200
+    google_client.post("/api/auth/logout")
+    assert api.PHOTO_COOKIE not in google_client.cookies
+
+
 def test_google_account_returns_same_user_and_preserves_profile(google_client, monkeypatch):
     client = google_client
     claims_for(client, monkeypatch)

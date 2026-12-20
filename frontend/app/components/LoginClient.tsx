@@ -16,10 +16,10 @@ declare global {
 
 function safeNext(value: string | null) {
   try {
-    const url = new URL(value || "/workspace", "https://app.local");
-    return url.origin === "https://app.local" && url.pathname !== "/login"
-      ? `${url.pathname}${url.search}${url.hash}` : "/workspace";
-  } catch { return "/workspace"; }
+    const url = new URL(value || "/", "https://app.local");
+    return url.origin === "https://app.local" && !url.pathname.startsWith("//") && url.pathname !== "/login"
+      ? `${url.pathname}${url.search}${url.hash}` : "/";
+  } catch { return "/"; }
 }
 
 function authError(payload: unknown): string {

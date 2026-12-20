@@ -84,6 +84,7 @@ if AUTH_STORE_PATH.exists():
     AUTH_STORE_PATH.parent.chmod(0o700)
     AUTH_STORE_PATH.chmod(0o600)
 AUTH_COOKIE_NAME = "formaos_session"
+PHOTO_COOKIE = "myspace_google_photo"
 PRIVATE_CACHE_CONTROL = "private, no-store"
 AUTH_SESSION_DAYS = 30
 GOOGLE_NONCE_COOKIE = "formaos_google_nonce"
@@ -495,6 +496,7 @@ class HealthResponse(BaseModel):
 
 
 class AuthUser(BaseModel):
+    picture: str | None = None
     id: str
     name: str
     email: str
@@ -1810,7 +1812,13 @@ def google_config(request: Request, response: Response) -> dict[str, str]:
     return {"client_id": client_id, "nonce": nonce}
 
 
-@app.post("/api/auth/google", response_model=AuthResponse)
+def google_photo(value: object) -> str | None:
+    if isinstance(value, str) and re.fullmatch(r"https://lh[0-9]+\.googleusercontent\.com/[A-Za-z0-9_./=?&%+-]{1,1500}", value):
+        return value
+    return None
+
+
+@app.post("/api/auth/google", response_model=AuthResponse, response_model_exclude_none=True)
 def google_sign_in(payload: GoogleSignInRequest, request: Request, response: Response) -> AuthResponse:
     require_frontend_origin(request)
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
@@ -1832,18 +1840,27 @@ def google_sign_in(payload: GoogleSignInRequest, request: Request, response: Res
     user = auth_store.google_user(claims)
     auth_store.revoke(request.cookies.get(AUTH_COOKIE_NAME))
     set_auth_cookie(response, auth_store.create_session(user["id"]))
+    picture = google_photo(claims.get("picture"))
+    # Scope the optional photo to session lookups and replace it on account changes.
+    response.set_cookie(
+        PHOTO_COOKIE, picture or "", path="/api/auth/me", httponly=True,
+        max_age=AUTH_SESSION_DAYS * 86400 if picture else 0,
+        secure=os.environ.get("MYSPACE_COOKIE_SECURE") == "1",
+        samesite=os.environ.get("MYSPACE_COOKIE_SAMESITE", "lax"),
+    )
     response.delete_cookie(GOOGLE_NONCE_COOKIE, path="/api/auth/google")
     response.headers["Cache-Control"] = "no-store"
-    return AuthResponse(user=AuthUser(**user))
+    return AuthResponse(user=AuthUser(**user, picture=picture))
 
 
-@app.get("/api/auth/me", response_model=AuthResponse)
-def auth_me(request: Request) -> AuthResponse:
+@app.get("/api/auth/me", response_model=AuthResponse, response_model_exclude_none=True)
+def auth_me(request: Request, response: Response) -> AuthResponse:
     user = authenticated_user(request)
-    return AuthResponse(user=AuthUser(**user))
+    response.headers["Cache-Control"] = "private, no-store"
+    return AuthResponse(user=AuthUser(**user, picture=google_photo(request.cookies.get(PHOTO_COOKIE))))
 
 
-@app.patch("/api/auth/profile", response_model=AuthResponse)
+@app.patch("/api/auth/profile", response_model=AuthResponse, response_model_exclude_none=True)
 def update_profile(payload: UpdateProfileRequest, request: Request) -> AuthResponse:
     user = authenticated_user(request)
     updated = auth_store.update_profile(
@@ -1860,6 +1877,7 @@ def update_profile(payload: UpdateProfileRequest, request: Request) -> AuthRespo
 def log_out(request: Request, response: Response) -> LogoutResponse:
     auth_store.revoke(request.cookies.get(AUTH_COOKIE_NAME))
     response.delete_cookie(AUTH_COOKIE_NAME, path="/")
+    response.delete_cookie(PHOTO_COOKIE, path="/api/auth/me")
     return LogoutResponse(status="signed_out")
 
 

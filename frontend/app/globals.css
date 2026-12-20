@@ -4442,6 +4442,29 @@ body:has(.ys-landing) .site-header {
   font-weight: 700;
 }
 
+.ys-account-loading {
+  min-height: 42px;
+}
+
+.ys-home-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  color: var(--ys-green);
+}
+
+.ys-home-account span:last-child {
+  max-width: min(16ch, 50vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ys-home-account:hover span:last-child {
+  text-decoration: underline;
+}
+
 .ys-landing-nav > div {
   display: flex;
   gap: 12px;
@@ -4499,7 +4522,7 @@ body:has(.ys-landing) .site-header {
   font-weight: 750;
 }
 
-.ys-vastu-info {
+.ys-benefit-info {
   display: grid;
   place-items: center;
   width: 30px;
@@ -4509,8 +4532,8 @@ body:has(.ys-landing) .site-header {
   color: var(--ys-green);
 }
 
-.ys-vastu-info:hover,
-.ys-vastu-info:focus-visible {
+.ys-benefit-info:hover,
+.ys-benefit-info:focus-visible {
   background: var(--ys-cream);
   outline: 2px solid currentColor;
 }
@@ -4538,6 +4561,12 @@ body:has(.ys-landing) .site-header {
 .ys-clarification p {
   line-height: 1.7;
   color: #514c46;
+}
+
+.ys-clarification p a {
+  color: var(--ys-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .ys-clarification .ys-outline-button {
