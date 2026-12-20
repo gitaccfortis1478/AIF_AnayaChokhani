@@ -13,11 +13,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "YourSpace",
+  title: "MySpace",
   description: "AI-designed homes grounded in real room details, budgets, furniture, and Vastu-aware checks.",
   icons: {
-    icon: "/yourspace-logo.png",
-    shortcut: "/yourspace-logo.png",
+    icon: "/myspace-logo.png",
+    shortcut: "/myspace-logo.png",
   },
 };
 

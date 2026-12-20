@@ -114,7 +114,7 @@ test("workspace exposes Vastu, shopping, budget, revision, and error states", ()
   assert.match(workspace, /critic_verdict\.vastu_result\?\.score/);
   assert.match(workspace, /item_results\.flatMap/);
   assert.match(workspace, /rule_results/);
-  assert.match(workspace, /What YourSpace checked/);
+  assert.match(workspace, /What MySpace checked/);
   assert.match(workspace, /Real products/);
   assert.match(workspace, /Vastu & checks/);
   assert.match(workspace, /Design with Vastu guidance/);

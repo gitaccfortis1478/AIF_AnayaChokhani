@@ -1409,7 +1409,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   async function startDesign() {
     if (dimensionError) { setError(dimensionError); return; }
     if (!homeowner) {
-      setError("sign_in_required: sign in so YourSpace can save this design to your account");
+      setError("sign_in_required: sign in so MySpace can save this design to your account");
       return;
     }
     if (design && !displayedConcept?.image_data_url) {
@@ -1711,8 +1711,8 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     <section className="ys-app-shell" aria-label="FormaOS design workspace">
       <div className="ys-brand-row">
         <Link className="ys-logo" href="/">
-          <img className="ys-logo-image" src="/yourspace-logo.png" alt="" />
-          <strong>YourSpace</strong>
+          <img className="ys-logo-image" src="/myspace-logo.png" alt="" />
+          <strong>MySpace</strong>
         </Link>
         <div className="ys-user-mini">
           <button className="ys-profile-trigger" type="button" onClick={openProfile} aria-label="Edit homeowner profile">
@@ -1981,7 +1981,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                 {step === 3 ? (
                   <section className="ys-vastu-step">
                     <div className="vastu-disclaimer">
-                      Note: YourSpace treats Vastu as opt-in traditional guidance only.
+                      Note: MySpace treats Vastu as opt-in traditional guidance only.
                       It is not a scientific guarantee, architectural certification, safety review, legal advice, or a promise of any outcome.
                       We do not apply these rules unless the user explicitly enables Vastu guidance in the room brief.
                     </div>
@@ -2096,7 +2096,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                   <div className="ys-chat-thread">
                     {activeProjectMessages.length ? activeProjectMessages.map((chatMessage) => (
                       <article key={chatMessage.id} className={chatMessage.role === "user" ? "ys-chat-message user" : "ys-chat-message assistant"}>
-                        <span>{chatMessage.role === "user" ? "You" : "YourSpace"}</span>
+                        <span>{chatMessage.role === "user" ? "You" : "MySpace"}</span>
                         <p>{chatMessage.text}</p>
                       </article>
                     )) : (
@@ -2104,7 +2104,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                     )}
                     {conceptLoading ? (
                       <article className="ys-chat-message assistant ys-chat-generating" aria-label="Image generation in progress">
-                        <span>YourSpace</span>
+                        <span>MySpace</span>
                         <div className="ys-chat-generation-preview" aria-hidden="true"><i /><i /><i /></div>
                         <p>{progress === "revising" ? "Applying your revision while preserving this room and its approved items." : "Generating the room design from your photo and approved shopping list."}</p>
                       </article>
@@ -2261,7 +2261,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                   {activeTab === "vastu" ? (
                     <div className="design-checks-panel" id="vastu-results" aria-label="Vastu and project design checks">
                       <div className="design-checks-heading">
-                        <div><span className="eyebrow">Practical review</span><h2>What YourSpace checked</h2></div>
+                        <div><span className="eyebrow">Practical review</span><h2>What MySpace checked</h2></div>
                         <span className={design?.critic_verdict.passed ? "status hard" : "status soft"}>{design?.critic_verdict.passed ? "Ready to use" : "Needs attention"}</span>
                       </div>
                       <div className="design-check-grid">

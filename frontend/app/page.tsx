@@ -33,9 +33,9 @@ export default function OverviewPage() {
     <main className="ys-landing">
       <section className="ys-landing-card">
         <header className="ys-landing-nav">
-          <Link className="ys-logo" href="/" aria-label="YourSpace home">
-            <img className="ys-logo-image" src="/yourspace-logo.png" alt="" />
-            <strong>YourSpace</strong>
+          <Link className="ys-logo" href="/" aria-label="MySpace home">
+            <img className="ys-logo-image" src="/myspace-logo.png" alt="" />
+            <strong>MySpace</strong>
           </Link>
           <nav aria-label="Landing navigation">
             <a href="#how">How it works</a>
@@ -97,7 +97,7 @@ export default function OverviewPage() {
           <div className="ys-section-heading">
             <h2>Distinct looks, not generic rooms.</h2>
             <p>
-              YourSpace treats each style as a design system: furniture shapes,
+              MySpace treats each style as a design system: furniture shapes,
               palette, materials, lighting, art, and styling all change together.
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function OverviewPage() {
           <div className="ys-section-kicker">About us</div>
           <h2>Interior design that respects the actual home.</h2>
           <p>
-            YourSpace is built for homeowners who need practical design decisions,
+            MySpace is built for homeowners who need practical design decisions,
             not moodboards alone. It combines uploaded room context, a short
             questionnaire, AI image editing, Vastu-aware placement, and a sourceable
             product and material list.

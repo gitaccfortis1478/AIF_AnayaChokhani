@@ -49,10 +49,10 @@ export function SiteNav() {
 
   return (
     <header className="site-header">
-      <Link className="brand-lockup" href="/" aria-label="YourSpace home">
-        <img className="ys-logo-image" src="/yourspace-logo.png" alt="" />
+      <Link className="brand-lockup" href="/" aria-label="MySpace home">
+        <img className="ys-logo-image" src="/myspace-logo.png" alt="" />
         <span>
-          <strong>YourSpace</strong>
+          <strong>MySpace</strong>
           <small>AI home design</small>
         </span>
       </Link>

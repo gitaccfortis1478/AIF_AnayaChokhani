@@ -100,9 +100,9 @@ export function LoginClient() {
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive"
         onReady={() => setScriptReady(true)} onError={() => setError("Google sign-in could not load. Check your connection and reload.")} />
     <main className="auth-page">
-      <Link className="auth-brand" href="/" aria-label="YourSpace home">
-        <img src="/yourspace-logo.png" alt="" />
-        <strong>YourSpace</strong>
+      <Link className="auth-brand" href="/" aria-label="MySpace home">
+        <img src="/myspace-logo.png" alt="" />
+        <strong>MySpace</strong>
       </Link>
 
       <section className="auth-shell">
@@ -120,12 +120,12 @@ export function LoginClient() {
         <div className="auth-card">
           <div className="auth-card-heading">
             <h2>Your home starts here</h2>
-            <p>Sign in or create your YourSpace account with Google.</p>
+            <p>Sign in or create your MySpace account with Google.</p>
           </div>
           <div ref={button} aria-label="Continue with Google" hidden={loading} />
           {checkingSession || !scriptReady || loading ? <p role="status">{loading ? "Signing you in..." : "Loading sign-in..."}</p> : null}
           {error ? <p className="auth-error" role="alert">{error}</p> : null}
-          <p className="auth-privacy">Google verifies your identity. YourSpace never receives your Google password. Your session stays in an HttpOnly cookie.</p>
+          <p className="auth-privacy">Google verifies your identity. MySpace never receives your Google password. Your session stays in an HttpOnly cookie.</p>
         </div>
       </section>
     </main>

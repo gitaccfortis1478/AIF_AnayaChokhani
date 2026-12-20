@@ -29,7 +29,7 @@ test("server-renders the FormaOS overview", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>YourSpace<\/title>/i);
+  assert.match(html, /<title>MySpace<\/title>/i);
   assert.match(html, /AI-designed homes/);
   assert.match(html, /grounded/);
   assert.match(html, /Start designing/);
@@ -50,7 +50,7 @@ test("keeps the starter preview removed from product files", async () => {
     readFile(new URL("../package.json", import.meta.url), "utf8"),
   ]);
 
-  assert.match(layout, /title:\s*"YourSpace"/);
+  assert.match(layout, /title:\s*"MySpace"/);
   assert.match(page, /AI-designed homes/);
   assert.match(page, /Design your space in/);
   assert.doesNotMatch(page + layout + packageJson, /SkeletonPreview|codex-preview|react-loading-skeleton/);

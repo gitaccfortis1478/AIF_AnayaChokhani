@@ -202,8 +202,8 @@ export function ExportBriefClient({ designId, revisionId }: { designId: string; 
       }
       pdf.setProperties({
         title: `${payload.project_name} design brief`,
-        subject: payload.revision_label || "YourSpace selected design",
-        creator: "YourSpace",
+        subject: payload.revision_label || "MySpace selected design",
+        creator: "MySpace",
       });
       const versionSuffix = payload.revision_label ? `-${payload.revision_label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : "";
       pdf.save(`${payload.project_name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || payload.design_id}${versionSuffix}-design-brief.pdf`);
