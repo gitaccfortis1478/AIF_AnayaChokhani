@@ -10,7 +10,7 @@ const steps = [
 ];
 
 const benefits = [
-  ["Tag", "Real items", "/clarifications-about-real-items", "How MySpace uses real products in room images"],
+  ["Tag", "Real items", "/real-items-from-abo", "How MySpace uses real products in room images"],
   ["Leaf", "Vastu aware", "/clarifications-about-vastu", "How MySpace uses Vastu and its limitations"],
   ["Wallet", "Budget smart"],
 ];
