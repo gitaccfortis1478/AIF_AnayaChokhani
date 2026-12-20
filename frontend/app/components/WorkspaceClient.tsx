@@ -126,6 +126,9 @@ type DesignSummary = {
   preview_image_path?: string | null;
 };
 
+type DimensionCm = Partial<Record<"width" | "depth" | "height", number>>;
+const defaultDimensionsCm = { width: 14 * 30.48, depth: 18 * 30.48, height: 10 * 30.48 };
+
 type PhotoNote = {
   name: string;
   dataUrl: string;
@@ -149,6 +152,7 @@ type ProjectDraft = {
     widthInput?: string;
     depthInput?: string;
     heightInput?: string;
+    dimensionsCm?: DimensionCm;
     budget: number;
     budgetInput: string;
     selectedStyles: string[];
@@ -694,6 +698,27 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [widthInput, setWidthInput] = useState("14");
   const [depthInput, setDepthInput] = useState("18");
   const [heightInput, setHeightInput] = useState("10");
+  const [dimensionsCm, setDimensionsCm] = useState<DimensionCm>(defaultDimensionsCm);
+
+  function changeRoomUnit(next: Unit) {
+    if (next === unit) return;
+    // Convert from the original measurements, not the last rounded display.
+    const source = { ...dimensionsCm };
+    function convert(field: keyof DimensionCm, input: string) {
+      if (input === "") return "";
+      const value = Number(input);
+      const cm = source[field];
+      if (cm === undefined || convertRoomUnit(cm, "cm", unit) !== value) {
+        source[field] = convertRoomUnit(value, unit, "cm");
+      }
+      return String(convertRoomUnit(source[field]!, "cm", next));
+    }
+    setWidthInput(convert("width", widthInput));
+    setDepthInput(convert("depth", depthInput));
+    setHeightInput(convert("height", heightInput));
+    setDimensionsCm(source);
+    setUnit(next);
+  }
   const [budget, setBudget] = useState(presetBudgetNumber);
   const [budgetInput, setBudgetInput] = useState(String(presetBudgetNumber));
   const [selectedStyles, setSelectedStyles] = useState(["Modern"]);
@@ -820,9 +845,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const activeDraftId = design?.project_id ?? (drafts.some((draft) => draft.id === routeId)
     || storedProjects.some((project) => project.project_id === routeId) ? routeId : undefined);
   const intake = useMemo<ProjectDraft["intake"]>(() => ({
-    step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, budget, budgetInput,
+    step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, dimensionsCm, budget, budgetInput,
     selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass, activeTab, selectedRevisionId, chatInput,
-  }), [step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, budget, budgetInput,
+  }), [step, photos, roomType, unit, width, depth, height, widthInput, depthInput, heightInput, dimensionsCm, budget, budgetInput,
     selectedStyles, selectedPreferences, vastuEnabled, mainDoor, compass, activeTab, selectedRevisionId, chatInput]);
   const latestIntake = useRef(intake);
   useEffect(() => { latestIntake.current = intake; }, [intake]);
@@ -1099,6 +1124,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     if (saved.photos) setPhotos(saved.photos);
     if (saved.roomType) setRoomType(saved.roomType);
     if (saved.unit) setUnit(saved.unit);
+    setDimensionsCm(saved.dimensionsCm ?? {});
     if (saved.widthInput !== undefined || saved.width !== undefined) setWidthInput(saved.widthInput ?? String(saved.width || ""));
     if (saved.depthInput !== undefined || saved.depth !== undefined) setDepthInput(saved.depthInput ?? String(saved.depth || ""));
     if (saved.heightInput !== undefined || saved.height !== undefined) setHeightInput(saved.heightInput ?? String(saved.height || ""));
@@ -1329,6 +1355,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     setConceptLoading(false);
     restoreIntake({
       step: 0, photos: [], roomType: "living_room", unit: preferredUnit,
+      dimensionsCm: defaultDimensionsCm,
       width: convertRoomUnit(14, "ft", preferredUnit),
       depth: convertRoomUnit(18, "ft", preferredUnit),
       height: convertRoomUnit(10, "ft", preferredUnit),
@@ -1654,7 +1681,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         </Link>
         <AccountMenu homeowner={homeowner} onSave={(user) => {
           setHomeowner(user);
-          if (!design && user.preferred_units) setUnit(user.preferred_units);
+          if (user.preferred_units && user.preferred_units !== homeowner.preferred_units) {
+            changeRoomUnit(user.preferred_units);
+          }
         }} />
       </div>
 
@@ -1771,12 +1800,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                         <div>
                           {units.map((option) => (
                             <label key={option}>
-                              <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => {
-                                setWidthInput(widthInput === "" ? "" : String(convertRoomUnit(width, unit, option).toFixed(2)));
-                                setDepthInput(depthInput === "" ? "" : String(convertRoomUnit(depth, unit, option).toFixed(2)));
-                                setHeightInput(heightInput === "" ? "" : String(convertRoomUnit(height, unit, option).toFixed(2)));
-                                setUnit(option);
-                              }} />
+                              <input type="radio" name="room-unit" value={option} checked={unit === option} onChange={() => changeRoomUnit(option)} />
                               {option}
                             </label>
                           ))}
@@ -1806,7 +1830,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                               <input
                                 id={id}
                                 type="number"
-                                step={1}
+                                step="any"
                                 value={value}
                                 style={{ width: `${Math.max(String(value).length, 1)}ch` }}
                                 aria-invalid={Boolean(fieldError)}
