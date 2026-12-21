@@ -88,6 +88,11 @@ class SupabaseAuthStore:
         if token:
             self._request("DELETE", "yourspace_sessions", params={"token_hash": f"eq.{self._token_hash(token)}"})
 
+    def deletion_request(self, user_id: str, token: str, projects: list[str] | None = None) -> dict:
+        return self._request("POST", "rpc/myspace_delete_account", json={
+            "owner_id": user_id, "session_hash": self._token_hash(token), "expected_projects": projects,
+        })
+
     @staticmethod
     def _token_hash(token: str) -> str:
         return hashlib.sha256(token.encode()).hexdigest()

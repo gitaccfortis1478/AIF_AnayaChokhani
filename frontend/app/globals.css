@@ -4350,6 +4350,18 @@ body:has(.ys-landing) .site-header {
   box-shadow: 0 18px 60px rgba(42, 31, 22, 0.08);
 }
 
+.ys-delete-page { overflow-wrap: anywhere; }
+.ys-delete-page ul { padding-left: 22px; list-style: disc; line-height: 1.7; margin: 12px 0 20px; }
+.ys-delete-page form { display: grid; gap: 14px; border-top: 1px solid var(--ys-line); margin-top: 24px; padding-top: 24px; }
+.ys-delete-page input[type=email] { min-width: 0; padding: 12px; border: 1px solid #988e84; border-radius: 8px; background: white; }
+.ys-delete-check { display: flex; align-items: flex-start; gap: 12px; line-height: 1.5; }
+.ys-delete-check input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: #973721; }
+.ys-delete-page p[role=alert], .ys-delete-page small { color: #942d1c; }
+.ys-delete-page form > div { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-top: 12px; }
+.ys-delete-page form a { color: var(--ys-green); text-decoration: underline; }
+.ys-delete-page button { background: #972f20; color: white; padding: 12px 18px; border-radius: 10px; border: 0; font-weight: 650; cursor: pointer; }
+.ys-delete-page button:disabled { background: #756d69; cursor: not-allowed; }
+
 .ys-legal-links {
   display: flex;
   flex-wrap: wrap;
@@ -6954,4 +6966,38 @@ body:has(.ys-landing) .site-header {
   border-radius: 12px;
   margin-top: 16px;
   background: #1d2421;
+}
+
+.ys-account-removal { margin: 0 24px; border-top: 1px solid var(--ys-line); padding: 20px 0 24px; font-size: .9rem; }
+.ys-account-removal p { margin: 5px 0 10px; color: #655f59; }
+.ys-account-removal a, .ys-agreements a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--ys-warm-dark);
+}
+.auth-card .ys-agreements { display: grid; gap: 14px; margin: 20px 0; }
+.auth-card .ys-agreements label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: .9rem;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.auth-card .ys-agreements input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0;
+  padding: 0;
+  accent-color: var(--ys-green);
+}
+.ys-google-wait {
+  border: 1px solid var(--ys-line);
+  border-radius: 6px;
+  padding: 10px 20px;
+  background: #f2efec;
+  color: #655f59;
+  cursor: not-allowed;
 }

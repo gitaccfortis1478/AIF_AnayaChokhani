@@ -43,6 +43,9 @@ export function LoginClient() {
   const button = useRef<HTMLDivElement>(null);
   const [scriptReady, setScriptReady] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const agreed = terms && privacy;
   const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState("");
 
@@ -56,7 +59,7 @@ export function LoginClient() {
   }, [next, router]);
 
   useEffect(() => {
-    if (!scriptReady || checkingSession) return;
+    if (!scriptReady || checkingSession || !agreed) return;
     let active = true;
     const container = button.current;
     async function setup() {
@@ -76,7 +79,7 @@ export function LoginClient() {
               const result = await fetch("/api/auth/google", {
                 method: "POST", credentials: "include",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ credential }),
+                body: JSON.stringify({ credential, terms_accepted: terms, privacy_accepted: privacy }),
               });
               await authResponse(result);
               router.replace(next);
@@ -93,7 +96,7 @@ export function LoginClient() {
     }
     void setup();
     return () => { active = false; container?.replaceChildren(); };
-  }, [scriptReady, checkingSession, next, router]);
+  }, [scriptReady, checkingSession, agreed, terms, privacy, next, router]);
 
   return (
     <>
@@ -120,10 +123,19 @@ export function LoginClient() {
         <div className="auth-card">
           <div className="auth-card-heading">
             <h2>Your home starts here</h2>
-            <p>By continuing with Google, you agree to the <Link href="/terms-and-conditions">Terms and Conditions</Link> and acknowledge the <Link href="/privacy-policy">Privacy Policy</Link>.</p>
+            <p>To sign up or sign in with Google, review and accept both documents.</p>
           </div>
-          <div ref={button} aria-label="Continue with Google" hidden={loading} />
-          {checkingSession || !scriptReady || loading ? <p role="status">{loading ? "Signing you in..." : "Loading sign-in..."}</p> : null}
+          <div className="ys-agreements">
+            <label><input type="checkbox" required disabled={loading} checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+              <span>I agree to the <Link href="/terms-and-conditions" target="_blank" rel="noopener">Terms and Conditions</Link>.</span>
+            </label>
+            <label><input type="checkbox" required disabled={loading} checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+              <span>I have read and agree to the <Link href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</Link>.</span>
+            </label>
+          </div>
+          {!agreed && <button className="ys-google-wait" type="button" disabled>Continue with Google</button>}
+          <div ref={button} aria-label="Continue with Google" hidden={loading || !agreed} />
+          {agreed && (checkingSession || !scriptReady || loading) ? <p role="status">{loading ? "Signing you in..." : "Loading sign-in..."}</p> : null}
           {error ? <p className="auth-error" role="alert">{error}</p> : null}
           <p className="auth-privacy">Google verifies your identity. MySpace never receives your Google password. Your session stays in an HttpOnly cookie.</p>
         </div>

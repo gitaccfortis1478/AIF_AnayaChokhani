@@ -185,6 +185,13 @@ class FileDesignStore:
         self._load()
         return list(self._designs.values())
 
+    def remove_owner(self, user_id: str) -> None:
+        self._load()
+        remaining = {k: d for k, d in self._designs.items() if d.get("user_id") != user_id}
+        if len(remaining) != len(self._designs):
+            atomic_json_write(self.path, remaining)
+            self._designs = remaining
+
 
 design_store = FileDesignStore(DESIGN_STORE_PATH)
 
@@ -336,6 +343,14 @@ class FileAuthStore:
         self._load()
         if token and self._sessions.pop(self._token_hash(token), None) is not None:
             self._flush()
+
+    def remove_owner(self, user_id: str) -> None:
+        self._load()
+        users = {k: u for k, u in self._users.items() if k != user_id}
+        sessions = {k: s for k, s in self._sessions.items() if s.get("user_id") != user_id}
+        if len(users) != len(self._users) or len(sessions) != len(self._sessions):
+            atomic_json_write(self.path, {"users": users, "sessions": sessions}, private=True)
+            self._users, self._sessions = users, sessions
 
     def clear(self) -> None:
         self._users = {}
@@ -1782,6 +1797,8 @@ def log_in(payload: LoginRequest, response: Response) -> AuthResponse:
 
 class GoogleSignInRequest(BaseModel):
     credential: str = Field(min_length=1, max_length=16384)
+    terms_accepted: bool = Field(default=False, strict=True)
+    privacy_accepted: bool = Field(default=False, strict=True)
 
 
 def require_frontend_origin(request: Request) -> None:
@@ -1837,6 +1854,8 @@ def google_sign_in(payload: GoogleSignInRequest, request: Request, response: Res
         raise typed_error(401, "invalid_google_token", "Google sign-in could not be verified. Please try again.")
     except TransportError:
         raise typed_error(503, "google_unavailable", "Google sign-in is temporarily unavailable.")
+    if not payload.terms_accepted or not payload.privacy_accepted:
+        raise typed_error(422, "agreement_required", "Please agree to the Terms and Conditions and Privacy Policy.")
     user = auth_store.google_user(claims)
     auth_store.revoke(request.cookies.get(AUTH_COOKIE_NAME))
     set_auth_cookie(response, auth_store.create_session(user["id"]))
@@ -1879,6 +1898,47 @@ def log_out(request: Request, response: Response) -> LogoutResponse:
     response.delete_cookie(AUTH_COOKIE_NAME, path="/")
     response.delete_cookie(PHOTO_COOKIE, path="/api/auth/me")
     return LogoutResponse(status="signed_out")
+
+
+class DeleteAccountRequest(BaseModel):
+    email: str
+    confirmed: bool = Field(strict=True)
+
+
+@app.delete("/api/auth/account", response_model=LogoutResponse)
+def delete_account(payload: DeleteAccountRequest, request: Request, response: Response) -> LogoutResponse:
+    require_frontend_origin(request)
+    user = authenticated_user(request)
+    if not payload.confirmed or payload.email.strip().casefold() != user["email"].casefold():
+        raise typed_error(422, "confirmation_required", "Confirm deletion and enter your sign-in email.")
+    owner = user["id"]
+    token = request.cookies[AUTH_COOKIE_NAME]
+    if isinstance(auth_store, SupabaseAuthStore):
+        # Check the migration and fetch all owned IDs before any destructive work.
+        projects = auth_store.deletion_request(owner, token)["projects"]
+        if projects and (project_store is None or project_store.images is None):
+            raise typed_error(503, "image_storage_unavailable", "Project storage is unavailable. Try again later.")
+        for project_id in projects:
+            project_store.images.delete_project_images(owner, project_id)
+
+    design_store.remove_owner(owner)
+    for sid, uid in list(session_users.items()):
+        if uid == owner:
+            state_store.delete(sid)
+            session_projects.pop(sid, None)
+            session_users.pop(sid, None)
+    if isinstance(auth_store, SupabaseAuthStore):
+        # Also remove the pre-migration profile used to seed a Google sign-in.
+        file_auth_store.remove_owner(owner)
+        if not auth_store.deletion_request(owner, token, projects).get("deleted"):
+            raise typed_error(503, "deletion_incomplete", "Account deletion could not be confirmed.")
+    else:
+        auth_store.remove_owner(owner)
+    response.delete_cookie(AUTH_COOKIE_NAME, path="/")
+    response.delete_cookie(PHOTO_COOKIE, path="/api/auth/me")
+    response.delete_cookie(GOOGLE_NONCE_COOKIE, path="/api/auth/google")
+    response.headers["Cache-Control"] = "no-store"
+    return LogoutResponse(status="deleted")
 
 
 @app.post("/api/session", response_model=SessionResponse)

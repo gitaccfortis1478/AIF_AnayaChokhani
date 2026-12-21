@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 export const units = ["ft", "m", "cm"] as const;
@@ -130,7 +131,7 @@ export function AccountMenu({ homeowner, onSave }: {
               {avatar}
               <div><strong>{homeowner.name}</strong><small>{homeowner.email}</small></div>
             </div>
-            <button type="button" onClick={openProfile}>Edit profile</button>
+            <button type="button" onClick={openProfile}>Manage account</button>
             <button type="button" onClick={signOut}>Sign out</button>
             {logoutError && <p role="alert">Could not sign out. Please try again.</p>}
           </div>
@@ -162,6 +163,11 @@ export function AccountMenu({ homeowner, onSave }: {
           {profileError ? <p className="workspace-error" role="alert">{profileError}</p> : null}
           <div className="ys-profile-actions"><button className="secondary-button" type="button" onClick={closeProfile}>Cancel</button><button className="primary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving..." : "Save profile"}</button></div>
         </form>
+        <div className="ys-account-removal">
+          <strong>Delete account</strong>
+          <p>Permanently remove your account and all your projects.</p>
+          <Link href="/delete-account" onClick={closeProfile}>Review account deletion →</Link>
+        </div>
       </dialog>
     </>
   );

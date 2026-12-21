@@ -29,7 +29,76 @@ def claims_for(client, monkeypatch, **changes):
 
 
 def signin(client):
-    return client.post("/api/auth/google", json={"credential": "google-token"}, headers=ORIGIN)
+    return client.post("/api/auth/google", json={
+        "credential": "google-token", "terms_accepted": True, "privacy_accepted": True,
+    }, headers=ORIGIN)
+
+
+@pytest.mark.parametrize("terms,privacy", [(False, False), (True, False), (False, True)])
+def test_sign_in_requires_both_agreements(google_client, monkeypatch, terms, privacy):
+    claims_for(google_client, monkeypatch)
+    response = google_client.post("/api/auth/google", headers=ORIGIN, json={
+        "credential": "google-token", "terms_accepted": terms, "privacy_accepted": privacy,
+    })
+    assert response.status_code == 422
+    assert not api.auth_store._users
+
+
+def test_delete_own_account(google_client, monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "design_store", api.FileDesignStore(tmp_path / "designs.json"))
+    monkeypatch.setattr(api, "session_users", {})
+    monkeypatch.setattr(api, "session_projects", {})
+    claims_for(google_client, monkeypatch)
+    user = signin(google_client).json()["user"]
+    other = api.auth_store.google_user({"sub": "other", "email": "other@example.org"})
+    token = api.auth_store.create_session(user["id"])
+    keep = api.auth_store.create_session(other["id"])
+    for account in [user, other]:
+        api.design_store.save(account["id"], {"user_id": account["id"], "project_id": "p"})
+        api.session_users[account["id"]] = account["id"]
+    path = "/api/auth/account"
+    body = {"email": user["email"], "confirmed": True}
+    def remove(**changes):
+        return google_client.request("DELETE", path, headers=ORIGIN, json={**body, **changes})
+    assert google_client.request("DELETE", path, json=body).status_code == 403
+    assert remove(email=other["email"]).status_code == 422
+    assert remove(confirmed=False).status_code == 422
+    assert api.design_store.get(user["id"])
+    assert remove().status_code == 200
+    assert remove().status_code == 401
+    assert api.auth_store.user_for_token(token) is None
+    assert api.auth_store.user_for_token(keep) == other
+    assert api.design_store.get(user["id"]) is None
+    assert api.design_store.get(other["id"])
+    assert set(api.session_users) == {other["id"]}
+    assert not api.FileAuthStore(api.auth_store.path).previous_google_profile("google-123")
+
+
+def test_cloud_delete_waits_for_all_images(google_client, monkeypatch, tmp_path):
+    from unittest.mock import Mock
+    from fastapi import HTTPException
+
+    store = Mock(spec=api.SupabaseAuthStore)
+    store.user_for_token.return_value = {"id": "owner", "email": "a@example.org"}
+    store.deletion_request.side_effect = [{"projects": ["a", "b"]}, {"projects": ["a", "b"]}, {"deleted": True}]
+    images = Mock()
+    projects = Mock(images=images)
+    monkeypatch.setattr(api, "project_store", projects)
+    monkeypatch.setattr(api, "auth_store", store)
+    monkeypatch.setattr(api, "file_auth_store", api.FileAuthStore(tmp_path / "old.json"))
+    monkeypatch.setattr(api, "design_store", api.FileDesignStore(tmp_path / "designs.json"))
+    google_client.cookies.set(api.AUTH_COOKIE_NAME, "token")
+    def remove():
+        return google_client.request("DELETE", "/api/auth/account", headers=ORIGIN,
+                                     json={"email": "a@example.org", "confirmed": True})
+    images.delete_project_images.side_effect = [None, HTTPException(503)]
+    assert remove().status_code == 503
+    store.deletion_request.assert_called_once_with("owner", "token")
+    images.delete_project_images.side_effect = None
+    assert remove().status_code == 200
+    assert images.delete_project_images.call_count == 4
+    images.delete_project_images.assert_called_with("owner", "b")
+    store.deletion_request.assert_called_with("owner", "token", ["a", "b"])
 
 
 def test_profile_photo_follows_google_session(google_client, monkeypatch):

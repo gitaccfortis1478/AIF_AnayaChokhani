@@ -237,6 +237,7 @@ def test_all_api_routes_declare_response_models() -> None:
         ("/api/auth/me", "GET"),
         ("/api/auth/profile", "PATCH"),
         ("/api/auth/logout", "POST"),
+        ("/api/auth/account", "DELETE"),
         ("/api/session", "POST"),
         ("/api/session/{session_id}", "GET"),
         ("/api/chat", "POST"),
@@ -271,7 +272,8 @@ def test_google_signin_profile_and_logout_use_server_session_cookie(monkeypatch)
         return {"sub": "google-anaya", "email": "anaya@example.com", "name": "Anaya Homeowner",
                 "email_verified": True, "nonce": config["nonce"]}
     monkeypatch.setattr(api_main.id_token, "verify_oauth2_token", verify)
-    signup = client.post("/api/auth/google", json={"credential": "signed-google-token"},
+    signup = client.post("/api/auth/google", json={"credential": "signed-google-token",
+                         "terms_accepted": True, "privacy_accepted": True},
                          headers={"Origin": api_main.FRONTEND_ORIGINS[0]})
     assert signup.status_code == 200
     assert signup.json()["user"]["email"] == "anaya@example.com"

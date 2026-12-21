@@ -39,3 +39,12 @@ export async function readLegacyDrafts<T>(ownerId: string): Promise<T[]> {
 export function deleteLegacyDraft(ownerId: string, id: string) {
   return withDraftStore("readwrite", (store) => store.delete([ownerId, id]));
 }
+
+export async function clearLegacyAccountDrafts(ownerId: string) {
+  const keys = await withDraftStore("readonly", (store) => store.index("owner").getAllKeys(ownerId));
+  if (!keys?.length) return;
+  await withDraftStore("readwrite", (store) => {
+    for (const key of keys) store.delete(key);
+    return store.index("owner").count(ownerId);
+  });
+}

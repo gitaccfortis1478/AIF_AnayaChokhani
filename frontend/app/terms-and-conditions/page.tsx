@@ -11,8 +11,8 @@ export default function TermsPage() {
     summary={<>MySpace helps you plan and visualise your home. Review the <a href="#pricing">payment terms</a> and <a href="#refunds">cancellation and refund rules</a> before purchasing a plan. See our Privacy Policy for <Link href="/privacy-policy#deletion">data deletion</Link>.</>}
     sections={[
       ["introduction", "Introduction", <>
-        <p>These terms cover the MySpace website, account, design tools and related services at www.myspace.design. “We” and “us” refer to the operator identified in <a href="#contact">section 24</a>. Anaya Chokhani created the project.</p>
-        <p>By creating an account or using the services, you agree to these terms and acknowledge our <Link href="/privacy-policy">Privacy Policy</Link>. If you disagree, please do not use the services.</p>
+        <p>These terms cover the MySpace website, account, design tools and related services at www.myspace.design. “We” and “us” refer to the operator identified in <a href="#contact">section 24</a>.</p>
+        <p>Before signing up or signing in with Google, you must check both boxes to agree to these Terms and Conditions and our <Link href="/privacy-policy">Privacy Policy</Link>. If you disagree, please do not use the services.</p>
       </>],
       ["services", "What MySpace offers", <p>MySpace helps you plan and visualise residential spaces. You can describe a room, provide measurements and photos, explore layouts, revise AI images and compare furniture, finishes and estimated costs. Some features depend on availability, location or the stage of development.</p>],
       ["eligibility", "Eligibility", <>
@@ -60,7 +60,8 @@ export default function TermsPage() {
       ["liability", "Limits of liability", <p>To the extent permitted by law, we exclude liability for indirect or consequential losses arising from use of the service. This does not limit liability for fraud, wilful misconduct or any liability or remedy the law does not allow us to exclude. Seek qualified advice before implementing a design.</p>],
       ["indemnity", "Responsibility for third-party claims", <p>Where permitted by law, you agree to cover reasonable losses directly caused by your intentional misuse, unlawful activity or infringement of third-party rights in your uploads. This does not extend to losses caused by our negligence or unlawful conduct.</p>],
       ["closure", "Suspension and account closure", <>
-        <p>Use <strong>Delete account</strong> in your account settings where available, or email <ContactEmail /> from your sign-in address. Closure ends access to your projects and stops future MySpace renewals. It does not affect your right to request a refund. See <Link href="/privacy-policy#account">how account deletion works</Link>.</p>
+        <p>Open your profile picture, choose <strong>Manage account</strong> and follow the <Link href="/delete-account">Delete account</Link> link. Enter your sign-in email and confirm permanent deletion. You may also email <ContactEmail /> from your sign-in address.</p>
+        <p>Save any exports first. Deletion permanently removes your projects and account, signs you out on all devices and stops future MySpace renewals. Signing in again creates a new account. Closure does not automatically refund past payments or affect your right to request a refund. See <Link href="/privacy-policy#account">how account deletion works</Link>.</p>
         <p>We may suspend or end access for fraud, security threats, serious or repeated violations or legal requirements. Where appropriate, we will explain the issue and offer an opportunity to resolve it.</p>
       </>],
       ["updates", "Changes to these terms", <p>We will identify changes by date and notify you of material changes through the service or email. We will obtain fresh acceptance when required by law.</p>],

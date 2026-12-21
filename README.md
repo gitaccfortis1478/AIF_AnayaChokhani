@@ -68,6 +68,12 @@ use `npm run dev` for local app development.
 
 ### Google accounts on Supabase
 
+For account deletion, apply [the deletion migration](supabase/migrations/20261221000000_delete_account.sql)
+after the account and project migrations and before deployment. It checks the session and
+project list before deleting projects and the user in one transaction. Keep R2 list and
+delete permissions enabled. Deploy the updated sign-in page before enforcing both
+agreement fields on the backend. Test with a disposable account.
+
 Apply [the account migration](supabase/migrations/20261122000000_google_accounts.sql)
 in the Supabase SQL Editor. In the Render backend environment, set
 `SUPABASE_URL` to the project URL and `SUPABASE_SECRET_KEY` to a Supabase
