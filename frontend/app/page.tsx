@@ -141,8 +141,8 @@ export default function OverviewPage() {
             <div className="ys-section-kicker">Pricing</div>
             <h2>Start with a guided design brief.</h2>
             <p>
-              The prototype keeps pricing simple: sign in, create a project, upload
-              your room, generate a design, and review the itemized plan.
+              MySpace is free to use. Sign in to create a project, upload room photos
+              and review a design. The prices in your shopping list are estimates.
             </p>
           </div>
           <StartDesigning />
@@ -158,6 +158,12 @@ export default function OverviewPage() {
             product and material list.
           </p>
         </section>
+        <footer className="ys-legal-links">
+          <Link href="/terms-and-conditions">Terms and Conditions</Link>
+          <Link href="/privacy-policy">Privacy Policy</Link>
+          <Link href="/privacy-policy#deletion">Delete your data</Link>
+          <a href="mailto:contact@myspace.design">Contact us</a>
+        </footer>
       </section>
       </HomeSession>
     </main>

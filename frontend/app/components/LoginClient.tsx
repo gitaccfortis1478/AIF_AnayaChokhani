@@ -120,7 +120,7 @@ export function LoginClient() {
         <div className="auth-card">
           <div className="auth-card-heading">
             <h2>Your home starts here</h2>
-            <p>Sign in or create your MySpace account with Google.</p>
+            <p>By continuing with Google, you agree to the <Link href="/terms-and-conditions">Terms and Conditions</Link> and acknowledge the <Link href="/privacy-policy">Privacy Policy</Link>.</p>
           </div>
           <div ref={button} aria-label="Continue with Google" hidden={loading} />
           {checkingSession || !scriptReady || loading ? <p role="status">{loading ? "Signing you in..." : "Loading sign-in..."}</p> : null}
