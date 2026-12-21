@@ -724,7 +724,7 @@ def get_owned_design(design_id: str, request: Request, *, image_urls: bool = Fal
         if remote:
             return restore_images(remote, local)
     if local is None:
-        raise typed_error(404, "not_found", "design not found")
+        raise typed_error(404, "not_found", "Design not found. This project or design may have been deleted")
     return deepcopy(local)
 
 
@@ -2011,10 +2011,12 @@ def delete_project(project_id: str, request: Request) -> DeleteProjectResponse:
     if not deleted_designs and not deleted_project:
         raise typed_error(404, "not_found", "project not found")
     design_store.delete_project(project_id, user["id"])
-    for design in deleted_designs:
-        session_id = str(design.get("session_id") or "")
-        if not session_id:
-            continue
+    session_ids = {str(design["session_id"]) for design in deleted_designs if design.get("session_id")}
+    session_ids.update(
+        sid for sid, project in list(session_projects.items())
+        if project.get("project_id") == project_id and session_users.get(sid) == user["id"]
+    )
+    for session_id in session_ids:
         state_store.delete(session_id)
         session_users.pop(session_id, None)
         session_projects.pop(session_id, None)

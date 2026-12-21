@@ -29,9 +29,9 @@ def setup_api(monkeypatch):
 
     def owned(design_id, request):
         if request.headers.get("X-Test-Owner") == "other":
-            raise HTTPException(404, "design not found")
+            raise HTTPException(404, "Design not found. This project or design may have been deleted")
         if design_id not in store:
-            raise HTTPException(404, "design not found")
+            raise HTTPException(404, "Design not found. This project or design may have been deleted")
         return deepcopy(store[design_id])
 
     app.include_router(marble.create_marble_router(owned, lambda key, value: store.update({key: value})))

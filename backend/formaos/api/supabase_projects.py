@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException
-from formaos.api.r2_images import R2ImageStore
+from formaos.api.r2_images import MARKER, R2ImageStore
 
 logger = logging.getLogger(__name__)
 PROJECT_FIELDS = "project_id,project_name,updated_at,draft_progress"
@@ -152,6 +152,22 @@ class SupabaseProjectStore:
         return None
 
     def delete_project(self, project_id: str, owner_id: str) -> bool:
+        if not self.owns_project(project_id, owner_id):
+            return False
+        if self.images:
+            self.images.delete_project_images(owner_id, project_id)
+        else:
+            # A deployment missing R2 credentials must not discard existing references.
+            def has_images(value: Any) -> bool:
+                if isinstance(value, dict):
+                    return MARKER in value or any(map(has_images, value.values()))
+                return isinstance(value, list) and any(map(has_images, value))
+
+            if has_images(self.get_draft(project_id, owner_id)) or has_images(self.list_designs(owner_id, project_id)):
+                raise HTTPException(503, detail={
+                    "code": "image_storage_unavailable",
+                    "message": "Restore project image storage before deleting this project.",
+                })
         return bool(self._request("DELETE", PROJECT_TABLE, params={
             "project_id": f"eq.{project_id}", "user_id": f"eq.{owner_id}", "select": "project_id",
         }, headers={"Prefer": "return=representation"}))

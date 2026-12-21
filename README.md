@@ -173,8 +173,12 @@ draft photos are written to R2 on save, with object references in Supabase. Work
 image URLs point to the backend, which checks the signed-in project owner on each request.
 Opening an image URL while signed out or from a different account should deny access.
 Keep the existing backend disk and browser
-drafts for older images until those projects have been saved with R2 enabled. Project
-deletion removes the Supabase references. The private R2 objects remain in the bucket.
+drafts for older images until those projects have been saved with R2 enabled.
+Project deletion verifies ownership, deletes all objects under the project's private
+R2 prefix (including superseded uploads), and verifies the prefix is empty before
+deleting the Supabase project and its cascading design records. Keep R2 list and
+delete permissions enabled. If cleanup fails, retry deletion. Previously deleted
+projects are not swept by this operation.
 
 ### ABO catalogue images
 

@@ -54,6 +54,35 @@ class R2ImageStore:
     def image_path(project_id: str) -> str:
         return f"/api/projects/{quote(project_id, safe='')}/images/"
 
+    def delete_project_images(self, owner_id: str, project_id: str) -> None:
+        # Include superseded uploads and revisions no longer in the project JSON.
+        prefix = self.prefix(owner_id, project_id)
+
+        def purge() -> None:
+            # Drain the first page repeatedly. The final list verifies deletion
+            # without using continuation tokens from a changing collection.
+            previous: set[str] = set()
+            while True:
+                page = self.client.list_objects_v2(Bucket=self.bucket, Prefix=prefix, MaxKeys=1000)
+                keys = [item["Key"] for item in page.get("Contents", [])]
+                if not keys and not page.get("IsTruncated") and page.get("KeyCount") == 0:
+                    return
+                if not keys or previous.intersection(keys) or any(not key.startswith(prefix) for key in keys):
+                    break
+                result = self.client.delete_objects(
+                    Bucket=self.bucket, Delete={"Objects": [{"Key": key} for key in keys], "Quiet": True},
+                )
+                # S3 can report individual failures even on an HTTP 200.
+                if result.get("Errors"):
+                    break
+                previous = set(keys)
+            raise HTTPException(503, detail={
+                "code": "image_cleanup_incomplete",
+                "message": "Could not verify removal of all project images. Please retry deletion.",
+            })
+
+        self._r2_request(purge)
+
     def encode(self, value: Any, owner_id: str, project_id: str, *, allow_image_urls: bool = False) -> Any:
         prefix = self.prefix(owner_id, project_id)
         image_path = self.image_path(project_id)

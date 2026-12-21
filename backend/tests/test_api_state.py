@@ -15,6 +15,7 @@ from formaos.room_state import brief_dimensions_cm, create_room_brief
 
 @pytest.fixture(autouse=True)
 def isolated_api_storage(tmp_path, monkeypatch):
+    monkeypatch.setattr(api_main, "project_store", None)
     monkeypatch.setenv("FORMAOS_REQUIRE_AUTH", "0")
     monkeypatch.setattr(api_main, "design_store", FileDesignStore(tmp_path / "designs.json"))
     monkeypatch.setattr(api_main, "auth_store", FileAuthStore(tmp_path / "accounts.json"))
@@ -1440,9 +1441,9 @@ def test_invalid_brief_returns_stable_error_code() -> None:
 
 def test_unknown_design_routes_return_typed_errors() -> None:
     client = TestClient(app)
-    assert client.get("/api/design/missing").json()["detail"] == {"code": "not_found", "message": "design not found"}
-    assert client.get("/api/export/missing").json()["detail"] == {"code": "not_found", "message": "design not found"}
+    assert client.get("/api/design/missing").json()["detail"] == {"code": "not_found", "message": "Design not found. This project or design may have been deleted"}
+    assert client.get("/api/export/missing").json()["detail"] == {"code": "not_found", "message": "Design not found. This project or design may have been deleted"}
     assert client.post("/api/design/missing/revise", json={"message": "again"}).json()["detail"] == {
         "code": "not_found",
-        "message": "design not found",
+        "message": "Design not found. This project or design may have been deleted",
     }

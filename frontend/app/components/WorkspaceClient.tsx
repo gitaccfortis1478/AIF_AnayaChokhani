@@ -668,6 +668,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const [imageStorageEnabled, setImageStorageEnabled] = useState(false);
   const draftWrites = useRef<Promise<void>>(Promise.resolve());
   const latestDraftWrite = useRef(0);
+  const deletedProjects = useRef(new Set<string>());
   const syncedPhotoUrls = useRef(new WeakMap<PhotoNote, string>());
   const [draftError, setDraftError] = useState("");
   const [routeError, setRouteError] = useState("");
@@ -951,7 +952,8 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   }, [routeId, router]);
 
   useEffect(() => {
-    if (authLoading || routeError || !activeDraftId || !homeowner || deletingProjectId === activeDraftId) return;
+    if (authLoading || routeError || !activeDraftId || !homeowner || deletingProjectId === activeDraftId
+      || deletedProjects.current.has(activeDraftId)) return;
     const draft = {
       ownerId: homeowner.id, id: activeDraftId, name: design?.project_name ?? projectName,
       updatedAt: new Date().toISOString(), designId: design?.design_id, intake,
@@ -1385,18 +1387,22 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   }
 
   async function deleteProject(projectId: string, projectName: string, hasSavedDesign: boolean) {
-    if (!window.confirm(`Delete ${projectName} and its complete chat and design history? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${projectName}, its uploaded photos, generated images, chat and design history? This cannot be undone.`)) return;
     setDeletingProjectId(projectId);
     setError("");
     setWarning("");
     try {
       await draftWrites.current;
-      if (hasSavedDesign) {
+      // A newly synced draft can exist remotely before the project list refreshes.
+      if (hasSavedDesign || projectStorageEnabled !== false) {
         const response = await apiFetch(`/api/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
-        await parseResponse(response);
+        const alreadyAbsent = response.status === 404
+          && (await response.clone().json().catch(() => null))?.detail?.code === "not_found";
+        if (!alreadyAbsent) await parseResponse(response);
         setStoredProjects((current) => current.filter((project) => project.project_id !== projectId));
       }
-      if (homeowner && drafts.some((draft) => draft.id === projectId)) {
+      deletedProjects.current.add(projectId);
+      if (homeowner) {
         await deleteProjectDraft(homeowner.id, projectId);
         setDrafts((current) => current.filter((draft) => draft.id !== projectId));
       }
@@ -1706,7 +1712,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                   className="ys-project-delete"
                   type="button"
                   onClick={() => deleteProject(savedProject.projectId, savedProject.name, savedProject.hasSavedDesign)}
-                  disabled={deletingProjectId === savedProject.projectId}
+                  disabled={Boolean(deletingProjectId) || loading || conceptLoading}
                   aria-label={`Delete ${savedProject.name} chat and project`}
                   title="Delete chat"
                 >

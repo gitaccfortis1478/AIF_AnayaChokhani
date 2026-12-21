@@ -2,6 +2,7 @@ import json
 from io import BytesIO
 from unittest.mock import Mock
 
+from botocore.exceptions import ClientError
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -9,6 +10,86 @@ from fastapi.testclient import TestClient
 
 from formaos.api.supabase_projects import SupabaseProjectStore, restore_images
 from formaos.api.r2_images import R2ImageStore
+
+
+def test_delete_drains_only_owned_project_before_database_delete(store_for):
+    images = R2ImageStore("https://r2.example.test", "images", "test", "test")
+    images.client = Mock()
+    prefix = images.prefix("owner", "project")
+    keep = {images.prefix("other", "project") + "photo", images.prefix("owner", "other") + "photo"}
+    objects = keep | {prefix + str(i) for i in range(1003)}
+
+    def send(request):
+        assert request.url.params["project_id"] == "eq.project"
+        if request.url.params["user_id"] != "eq.owner":
+            assert request.method == "GET"
+            return httpx.Response(200, json=[])
+        if request.method == "DELETE":
+            assert objects == keep
+            assert images.client.list_objects_v2.call_count == 3
+        return httpx.Response(200, json=[{"project_id": "project"}])
+
+    def listing(Bucket, Prefix, MaxKeys):
+        assert Bucket == "images" and Prefix == prefix
+        keys = sorted(k for k in objects if k.startswith(Prefix))[:MaxKeys]
+        return {"KeyCount": len(keys), "Contents": [{"Key": key} for key in keys]}
+
+    def remove(Bucket, Delete):
+        assert Bucket == "images"
+        for item in Delete["Objects"]:
+            objects.remove(item["Key"])
+        return {}
+
+    store = store_for(send)
+    store.images = images
+    images.client.list_objects_v2.side_effect = listing
+    images.client.delete_objects.side_effect = remove
+    assert not store.delete_project("project", "stranger")
+    assert not images.client.mock_calls
+    assert store.delete_project("project", "owner")
+    assert images.client.delete_objects.call_count == 2
+    assert objects == keep
+
+
+@pytest.mark.parametrize("failure", ["partial", "remaining", "denied", "foreign"])
+def test_failed_r2_cleanup_preserves_project_for_retry(store_for, failure):
+    methods = []
+
+    def send(request):
+        methods.append(request.method)
+        return httpx.Response(200, json=[{"project_id": "project"}])
+
+    store = store_for(send)
+    store.images = R2ImageStore("https://r2.example.test", "images", "test", "test")
+    client = store.images.client = Mock()
+    key = store.images.prefix("owner", "project") + "image"
+    page = {"KeyCount": 1, "Contents": [{"Key": key if failure != "foreign" else "other/photo"}]}
+    client.list_objects_v2.return_value = page
+    client.delete_objects.return_value = {"Errors": [{"Key": key}]} if failure == "partial" else {}
+    if failure == "denied":
+        client.list_objects_v2.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "ListObjectsV2")
+    with pytest.raises(HTTPException) as error:
+        store.delete_project("project", "owner")
+    assert error.value.status_code == 503
+    assert methods == ["GET"]
+    if failure in ("denied", "foreign"):
+        client.delete_objects.assert_not_called()
+    client.list_objects_v2.side_effect = None
+    client.list_objects_v2.return_value = {"KeyCount": 0}
+    assert store.delete_project("project", "owner")
+    assert methods[-1] == "DELETE"
+
+
+def test_missing_r2_configuration_preserves_referenced_photos(store_for):
+    def send(request):
+        assert request.method == "GET"
+        return httpx.Response(200, json=[{"project_id": "project", "draft_progress": {
+            "photos": [{"dataUrl": {"$yourspace_r2_image": "a" * 64}}],
+        }}])
+
+    with pytest.raises(HTTPException) as error:
+        store_for(send).delete_project("project", "owner")
+    assert error.value.status_code == 503
 
 
 @pytest.fixture
