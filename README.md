@@ -94,8 +94,10 @@ its project with PostgREST's embedded relationship syntax and filters on the
 project's owner. Writes send JSON, and Postgres enforces the migration's
 constraints.
 
-Photos stay in the browser for drafts and on the backend filesystem for
-generated designs. Only draft fields and design metadata sync to Supabase.
+New drafts require Supabase. Drafts with photos also require private R2 storage.
+The workspace does not write a browser fallback. If online saving fails, keep
+the page open and retry before leaving. Older device-only drafts can be
+recovered from the workspace as new projects after signing in on that device.
 Existing file-backed designs remain readable while their files are available.
 Saving an existing design writes its metadata to Supabase.
 

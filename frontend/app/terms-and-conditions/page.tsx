@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return <LegalPage title="Terms and Conditions"
-    summary={<>MySpace is a free planning tool. Check measurements, prices and safety with qualified people before acting on a design. Read about <a href="#refunds">refunds</a> or see how to <Link href="/privacy-policy#deletion">delete your data</Link>.</>}
+    summary={<>MySpace helps you plan and visualise your home. Review the <a href="#pricing">payment terms</a> and <a href="#refunds">cancellation and refund rules</a> before purchasing a plan. See our Privacy Policy for <Link href="/privacy-policy#deletion">data deletion</Link>.</>}
     sections={[
       ["introduction", "Introduction", <>
         <p>These terms cover the MySpace website, account, design tools and related services at www.myspace.design. “We” and “us” refer to the operator identified in <a href="#contact">section 24</a>. Anaya Chokhani created the project.</p>
@@ -40,13 +40,16 @@ export default function TermsPage() {
         <p>You may download and share designs for lawful personal or internal planning, including with a contractor. AI outputs may lack copyright protection, resemble other work or involve third-party rights. Check permissions before commercial redistribution. Nothing here limits rights available under law or an applicable open licence.</p>
       </>],
       ["conduct", "Acceptable use", <p>Do not gain unauthorised access, bypass controls, distribute malware, disrupt the service, overload it with automation, scrape without permission, impersonate others or use MySpace for fraud or unlawful or harmful content. Respect privacy and intellectual property. Do not reverse engineer or resell protected software except where the law or a licence permits it.</p>],
-      ["pricing", "Free access and future plans", <>
-        <p>The current service is free. MySpace has no checkout, paid design credits, recurring subscriptions or automatic renewals. Entering a room budget does not authorise a payment.</p>
-        <p>If we introduce paid features, we will describe prices, taxes, inclusions, billing frequency, cancellation, refunds and any credit expiry before purchase. We will require your agreement before charging you. Creating a free account does not enrol you in a future paid plan.</p>
+      ["pricing", "Plans, payments and renewals", <>
+        <p>MySpace may offer one-time purchases, design credits and subscriptions. Before you buy, the offer will specify the total price, currency, applicable taxes, included features, usage limits, billing period and any credit expiry or rollover rules. Those purchase terms form part of your agreement with us.</p>
+        <p>Creating an account or entering a room budget does not authorise payment. When you confirm a purchase, you authorise our payment provider to collect the displayed amount. If payment fails, access to the purchased features may be delayed until payment is confirmed.</p>
+        <p>Recurring charges apply only if you agree to automatic renewal. The renewal amount and frequency will be shown before purchase. We will notify you of material changes before they affect your subscription and seek renewed authorisation where required.</p>
       </>],
       ["refunds", "Cancellations and refunds", <>
-        <p>There is currently no MySpace subscription to cancel or service fee to refund. You can stop using MySpace at any time. For account closure, see <a href="#closure">section 21</a>.</p>
-        <p><strong>Unexpected charge?</strong> If a charge appears to come from MySpace, contact your bank or payment provider promptly and email <ContactEmail /> with the date, amount and a redacted reference. Never send card details, PINs, passwords or one-time codes. We will investigate and address any amount we received in error, including any refund due under law.</p>
+        <p><strong>Cancellation.</strong> Use the cancellation method shown at purchase or email <ContactEmail /> from your account address. Cancellation stops future renewals. Unless you request account deletion or the purchase terms state otherwise, access continues until the end of the paid period. Signing out or deleting a project does not cancel a subscription.</p>
+        <p><strong>Refund eligibility.</strong> You may request a refund for duplicate or incorrect charges, a paid service that was not delivered, or a material failure to provide what was promised. For unused credits, partially used periods and changes of mind, the refund terms disclosed before purchase apply, subject to your statutory rights. Cancellation alone does not reverse an earlier charge.</p>
+        <p><strong>How to request a refund.</strong> Email <ContactEmail /> with the payment date, amount, order reference and a description of the issue. Do not send passwords, full card details or security codes. We will review the request and explain the outcome. Approved refunds will be issued to the original payment method where possible within applicable legal deadlines. Your bank may take additional time to post the credit.</p>
+        <p>For a suspected unauthorised payment, contact your bank or payment provider promptly as well as MySpace.</p>
         <p>If you buy an item from a retailer, contact that seller about orders, cancellations, returns or refunds. MySpace does not collect the purchase price. Nothing here limits statutory consumer remedies.</p>
       </>],
       ["providers", "Third-party services and links", <p>We rely on sign-in, hosting, storage and AI providers. Our <Link href="/privacy-policy#providers">Privacy Policy</Link> explains what they receive. Independent retailers and linked sites have their own terms and privacy practices. Review them before sharing data or placing an order.</p>],
@@ -57,11 +60,11 @@ export default function TermsPage() {
       ["liability", "Limits of liability", <p>To the extent permitted by law, we exclude liability for indirect or consequential losses arising from use of the service. This does not limit liability for fraud, wilful misconduct or any liability or remedy the law does not allow us to exclude. Seek qualified advice before implementing a design.</p>],
       ["indemnity", "Responsibility for third-party claims", <p>Where permitted by law, you agree to cover reasonable losses directly caused by your intentional misuse, unlawful activity or infringement of third-party rights in your uploads. This does not extend to losses caused by our negligence or unlawful conduct.</p>],
       ["closure", "Suspension and account closure", <>
-        <p>To close your account and request deletion, email <ContactEmail /> from the address you use to sign in. See <Link href="/privacy-policy#deletion">how deletion works</Link>. Signing out alone keeps your account and projects.</p>
+        <p>Use <strong>Delete account</strong> in your account settings where available, or email <ContactEmail /> from your sign-in address. Closure ends access to your projects and stops future MySpace renewals. It does not affect your right to request a refund. See <Link href="/privacy-policy#account">how account deletion works</Link>.</p>
         <p>We may suspend or end access for fraud, security threats, serious or repeated violations or legal requirements. Where appropriate, we will explain the issue and offer an opportunity to resolve it.</p>
       </>],
       ["updates", "Changes to these terms", <p>We will identify changes by date and notify you of material changes through the service or email. We will obtain fresh acceptance when required by law.</p>],
-      ["disputes", "Governing law and disputes", <p>Indian law governs these terms. You can email us to try to resolve a concern informally. Where legally competent and subject to mandatory rules, courts in Mumbai, Maharashtra may hear disputes. You remain free to approach any competent consumer commission, court or statutory authority available to you under law.</p>],
+      ["disputes", "Governing law and disputes", <p>Indian law governs these terms. You can email us to try to resolve a concern informally. Where legally competent and subject to mandatory rules, courts in Mumbai, Maharashtra may hear disputes. You may approach any competent consumer commission, court or statutory authority available to you under law.</p>],
       ["contact", "Grievances and contact details", <>
         <p>Send complaints, privacy concerns or service questions to the contact below. We will acknowledge and address complaints within the applicable legal deadlines.</p>
         <OperatorDetails />

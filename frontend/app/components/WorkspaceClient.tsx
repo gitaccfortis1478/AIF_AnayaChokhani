@@ -5,7 +5,7 @@ import { AccountMenu, units, type StoredHomeowner } from "./AccountMenu";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteProjectDraft, readProjectDrafts, writeProjectDraft } from "./projectDrafts";
+import { deleteLegacyDraft, readLegacyDrafts } from "./projectDrafts";
 import { blobToDataUrl, projectImageDataUrl, projectImageSrc } from "./projectImages";
 import { formatCurrency } from "../data";
 import { catalogueImageUrl } from "../catalogueImage";
@@ -670,7 +670,9 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   const latestDraftWrite = useRef(0);
   const deletedProjects = useRef(new Set<string>());
   const syncedPhotoUrls = useRef(new WeakMap<PhotoNote, string>());
+  const [legacyDrafts, setLegacyDrafts] = useState<ProjectDraft[]>([]);
   const [draftError, setDraftError] = useState("");
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const [routeError, setRouteError] = useState("");
   const [openingDraft, setOpeningDraft] = useState(false);
   const draftAction = useRef(false);
@@ -889,11 +891,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           setDepthInput(String(convertRoomUnit(18, "ft", preferredUnit).toFixed(2)));
           setHeightInput(String(convertRoomUnit(10, "ft", preferredUnit).toFixed(2)));
         }
-        const [localDrafts, remoteDesigns, projectList] = await Promise.all([
-          readProjectDrafts<ProjectDraft>(payload.user.id).catch(() => {
-            if (active) setDraftError("Could not read projects saved in this browser.");
-            return [];
-          }),
+        const [remoteDesigns, projectList] = await Promise.all([
           refreshSavedDesigns(payload.user).catch((caught) => {
             if (active) setError(caught instanceof Error ? caught.message : "Could not load saved projects.");
             return [] as DesignSummary[];
@@ -907,33 +905,35 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         setProjectStorageEnabled(projectList.storage_enabled);
         setImageStorageEnabled(projectList.image_storage_enabled === true);
         setStoredProjects(projectList.projects);
-        const browserDrafts = new Map(localDrafts.map((draft) => [draft.id, draft]));
+        const cloudDrafts = new Map<string, ProjectDraft>();
         for (const project of projectList.projects) {
           const saved = project.draft_progress;
           if (typeof saved.step !== "number") continue;
-          const local = browserDrafts.get(project.project_id);
-          if (local && Date.parse(local.updatedAt) > Date.parse(project.updated_at)) continue;
-          const photos = saved.photos?.flatMap((photo, index) => {
-            if (typeof photo.dataUrl === "string" && photo.dataUrl) return [photo];
-            const backup = local?.intake.photos[index];
-            return backup?.name === photo.name ? [{ ...photo, dataUrl: backup.dataUrl }] : [];
-          }) ?? local?.intake.photos ?? [];
-          browserDrafts.set(project.project_id, {
+          const photos = saved.photos?.filter((photo) => Boolean(photo.dataUrl)) ?? [];
+          cloudDrafts.set(project.project_id, {
             ownerId: payload.user.id, id: project.project_id, name: project.project_name,
-            updatedAt: project.updated_at, designId: local?.designId,
-            intake: { ...saved, photos } as ProjectDraft["intake"],
+            updatedAt: project.updated_at, intake: { ...saved, photos } as ProjectDraft["intake"],
           });
         }
-        const mergedDrafts = [...browserDrafts.values()];
-        setDrafts(mergedDrafts);
-        if (!routeId) return;
-        const draft = browserDrafts.get(routeId);
+        setDrafts([...cloudDrafts.values()]);
+        if (!routeId) {
+          // Never recreate a deleted project or replace a cloud copy automatically.
+          void readLegacyDrafts<ProjectDraft>(payload.user.id).then((old) => {
+            if (active) setLegacyDrafts(old.filter((draft) => {
+              const cloud = cloudDrafts.get(draft.id);
+              return !cloud || Date.parse(draft.updatedAt) > Date.parse(cloud.updatedAt)
+                || draft.intake.photos.length > cloud.intake.photos.length;
+            }));
+          }).catch(() => { /* Cloud projects still work when browser storage is blocked. */ });
+          return;
+        }
+        const draft = cloudDrafts.get(routeId);
         const storedProject = projectList.projects.find((project) => project.project_id === routeId);
         const saved = remoteDesigns.filter((entry) => entry.project_id === routeId)
           .sort((left, right) => Date.parse(right.generated_at) - Date.parse(left.generated_at))[0];
         const savedId = saved?.design_id ?? draft?.designId;
         if (savedId || (!draft && !storedProject)) {
-          const problem = await loadDesign(savedId ?? routeId, browserDrafts);
+          const problem = await loadDesign(savedId ?? routeId, cloudDrafts);
           if (active && problem) {
             if (draft) restoreIntake(draft.intake);
             setRouteError(problem);
@@ -959,28 +959,20 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       updatedAt: new Date().toISOString(), designId: design?.design_id, intake,
     };
     const writeId = ++latestDraftWrite.current;
-    const localSave = writeProjectDraft(draft);
-    const remoteSave = draftWrites.current.then(() => latestDraftWrite.current === writeId && syncDraft(draft));
-    const save = Promise.allSettled([localSave, remoteSave]);
-    draftWrites.current = save.then(() => undefined);
-    void save.then(([localResult, remoteResult]) => {
-      if (!mounted.current || latestDraftWrite.current !== writeId) return;
-      setDrafts((current) => [...current.filter((entry) => entry.id !== draft.id), draft]);
-      const synced = remoteResult.status === "fulfilled" && remoteResult.value;
-      if (localResult.status === "rejected" && (!synced || (!imageStorageEnabled && draft.intake.photos.length))) {
-        setDraftError("Could not save all project changes. Check your connection and browser storage.");
-      } else if (remoteResult.status === "rejected") {
-        const message = remoteResult.reason instanceof ApiRequestError ? ` ${remoteResult.reason.message}` : "";
-        setDraftError(`Your draft is saved in this browser. Online sync failed.${message}`);
-      } else if (projectStorageEnabled === null) {
-        setDraftError("Your draft is saved in this browser. Project storage could not be reached.");
-      } else {
-        setDraftError(!imageStorageEnabled && draft.intake.photos.length
-          ? "Project photo storage is unavailable. New photos are saved in this browser." : "");
+    draftWrites.current = draftWrites.current.then(async () => {
+      if (latestDraftWrite.current !== writeId) return;
+      try {
+        await syncDraft(draft);
+        if (!mounted.current || latestDraftWrite.current !== writeId) return;
+        setDrafts((current) => [...current.filter((entry) => entry.id !== draft.id), draft]);
+        setDraftError("");
+      } catch (caught) {
+        if (!mounted.current || latestDraftWrite.current !== writeId) return;
+        setDraftError("Changes have not been saved online. " + (caught instanceof Error ? caught.message : "Check your connection."));
       }
     });
   }, [authLoading, routeError, activeDraftId, homeowner, design?.design_id, design?.project_name,
-    projectName, intake, projectStorageEnabled, imageStorageEnabled, deletingProjectId]);
+    projectName, intake, projectStorageEnabled, imageStorageEnabled, deletingProjectId, saveAttempt]);
 
   useEffect(() => {
     if (!authLoading && !routeId && window.location.hash === "#new-project") highlightWorkspace();
@@ -1087,16 +1079,35 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       ownerId: homeowner.id, id: currentProjectId, name: projectName,
       updatedAt: new Date().toISOString(), intake: nextIntake,
     };
-    const [local, remote] = await Promise.allSettled([writeProjectDraft(draft), syncDraft(draft)]);
-    if (local.status === "rejected" && (remote.status === "rejected" || !remote.value
-      || (!imageStorageEnabled && nextIntake.photos.length))) {
-      throw new Error("Could not save the project. Check your connection or browser storage and try again.");
-    }
+    await syncDraft(draft);
     if (mounted.current) router.push(`/project/${encodeURIComponent(draft.id)}`);
   }
 
+  async function recoverDraft(draft: ProjectDraft) {
+    if (draftAction.current || draft.ownerId !== homeowner?.id) return;
+    draftAction.current = true;
+    setOpeningDraft(true);
+    try {
+      const photos = await Promise.all(draft.intake.photos.map(async (photo) => ({
+        ...photo, dataUrl: await projectImageDataUrl(photo.dataUrl, API_BASE),
+      })));
+      const id = newProjectId();
+      await syncDraft({ ...draft, id, intake: { ...draft.intake, photos, selectedRevisionId: "" } });
+      await deleteLegacyDraft(draft.ownerId, draft.id);
+      if (mounted.current) router.push("/project/" + encodeURIComponent(id));
+    } catch {
+      setDraftError("Could not finish recovering this draft. Check saved projects before retrying.");
+    } finally {
+      draftAction.current = false;
+      if (mounted.current) setOpeningDraft(false);
+    }
+  }
+
   async function syncDraft(draft: ProjectDraft) {
-    if (projectStorageEnabled !== true) return false;
+    if (projectStorageEnabled !== true) throw new Error("Project storage is unavailable. Please reconnect and reopen the workspace.");
+    if (!imageStorageEnabled && (draft.intake.photos.length || storedProjects.some(
+      (project) => project.project_id === draft.id && project.draft_progress.photos?.length
+    ))) throw new Error("Photo storage is unavailable. Please try again later.");
     const response = await apiFetch(`/api/projects/${encodeURIComponent(draft.id)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -1107,18 +1118,21 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
           photos: draft.intake.photos.map((photo) => ({
             name: photo.name,
             note: photo.note,
-            ...(imageStorageEnabled ? { dataUrl: syncedPhotoUrls.current.get(photo) ?? photo.dataUrl } : {}),
+            dataUrl: syncedPhotoUrls.current.get(photo) ?? photo.dataUrl,
           })),
         },
       }),
     });
     const result = await parseResponse(response);
     const storedPhotos = result.draft_progress?.photos as PhotoNote[] | undefined;
+    if (!result.storage_enabled || !storedPhotos || storedPhotos.length !== draft.intake.photos.length
+      || storedPhotos.some((photo) => !photo.dataUrl?.startsWith("/api/projects/" + encodeURIComponent(draft.id) + "/images/"))) {
+      throw new Error("Could not confirm that your project and photos were saved. Please retry.");
+    }
     draft.intake.photos.forEach((photo, index) => {
       const url = storedPhotos?.[index]?.dataUrl;
       if (url?.startsWith("/api/projects/")) syncedPhotoUrls.current.set(photo, url);
     });
-    return result.storage_enabled === true;
   }
 
   function restoreIntake(saved: Partial<ProjectDraft["intake"]>) {
@@ -1403,7 +1417,10 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       }
       deletedProjects.current.add(projectId);
       if (homeowner) {
-        await deleteProjectDraft(homeowner.id, projectId);
+        await deleteLegacyDraft(homeowner.id, projectId).catch(() => {
+          setWarning("Project deleted online. Older copies may remain on this device.");
+        });
+        setLegacyDrafts((current) => current.filter((draft) => draft.id !== projectId));
         setDrafts((current) => current.filter((draft) => draft.id !== projectId));
       }
       setSavedDesigns((current) => current.filter((savedDesign) => savedDesign.project_id !== projectId));
@@ -1647,8 +1664,8 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
     setOpeningDraft(true);
     try {
       await openNewDraft({ ...intake, step: step + 1 });
-    } catch {
-      if (mounted.current) setDraftError("Could not save this project in your browser. Please try again.");
+    } catch (caught) {
+      if (mounted.current) setDraftError(caught instanceof Error ? caught.message : "Could not save this project online. Please try again.");
     } finally {
       draftAction.current = false;
       if (mounted.current) setOpeningDraft(false);
@@ -1724,7 +1741,22 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
         </aside>
 
         <div className="ys-product-main" ref={productMain} tabIndex={-1}>
-          {draftError ? <p className="workspace-error" role="alert">{draftError}</p> : null}
+          {!routeId && legacyDrafts.length > 0 && (
+            <details className="workspace-warning">
+              <summary>Recover older drafts from this device ({legacyDrafts.length})</summary>
+              <p>Recovering uploads the room brief and photos as a new project and removes the old device copy. Design history is not copied.</p>
+              {legacyDrafts.map((draft) => (
+                <button key={draft.id} type="button" className="secondary-button" disabled={openingDraft}
+                  onClick={() => recoverDraft(draft)}>Recover {draft.name} - {new Date(draft.updatedAt).toLocaleDateString()}</button>
+              ))}
+            </details>
+          )}
+          {draftError && <div className="workspace-error" role="alert">
+            {draftError}
+            {activeDraftId && !routeError && projectStorageEnabled && (
+              <button type="button" className="secondary-button" onClick={() => setSaveAttempt((n) => n + 1)}>Retry save</button>
+            )}
+          </div>}
           {routeError ? (
             <section className="ys-wizard-card">
               <h1>Could not open this project</h1>

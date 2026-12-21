@@ -141,7 +141,7 @@ export default function OverviewPage() {
             <div className="ys-section-kicker">Pricing</div>
             <h2>Start with a guided design brief.</h2>
             <p>
-              MySpace is free to use. Sign in to create a project, upload room photos
+              Sign in to create a project, upload room photos
               and review a design. The prices in your shopping list are estimates.
             </p>
           </div>

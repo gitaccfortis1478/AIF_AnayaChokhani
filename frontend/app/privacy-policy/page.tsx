@@ -1,62 +1,49 @@
 import Link from "next/link";
-import { ContactEmail, LegalPage, OperatorDetails } from "../components/LegalPage";
+import { LegalPage, OperatorDetails } from "../components/LegalPage";
 
 export const metadata = {
   title: "Privacy Policy | MySpace",
-  description: "How MySpace handles Google sign-in, room photos, AI designs and browser drafts. Learn how to delete projects or request account closure.",
+  description: "How MySpace uses and protects personal information, and how to manage your data or delete your account.",
 };
 
 export default function PrivacyPage() {
   return <LegalPage title="Privacy Policy"
-    summary={<>Your room photos can reveal personal details. Crop out people, documents, addresses and screens before uploading. You can <a href="#deletion">delete a project in your workspace</a> or <a href="#account">request account deletion by email</a>.</>}
+    summary={<>This policy explains how MySpace handles personal information when you use our design services. You can <a href="#deletion">delete a project</a>, <a href="#account">request account deletion</a> or <a href="#contact">contact us about your data</a>.</>}
     sections={[
-      ["scope", "Who handles your data", <p>This policy covers www.myspace.design and the MySpace design tools. The <a href="#contact">operator listed below</a> is responsible for how we handle your information. Our <Link href="/terms-and-conditions">Terms and Conditions</Link> explain the service and its limitations.</p>],
-      ["information", "What we collect and why", <>
-        <p><strong>Sign-in.</strong> Google provides an account identifier, verified email address, name and, when available, a profile photo link. We use these to identify you, display your account and restrict access to your projects. We do not receive your Google password.</p>
-        <p><strong>Profile.</strong> Your chosen name, optional location, home type and preferred measurements personalise room planning, units and design suggestions. A city or region is sufficient. Please leave out your street address.</p>
-        <p><strong>Projects.</strong> We use room photos, filenames, notes, dimensions, budgets, style choices, chat messages and any optional Vastu directions to generate and revise designs. We save drafts, project and session identifiers, timestamps, AI outputs, product selections, shopping lists and revision history so you can return to them.</p>
-        <p><strong>Service operation.</strong> Our servers and hosting providers may process IP addresses, browser details, request times, paths, error reports and session information to deliver the site, diagnose failures and prevent abuse. If you contact us, we use your message, contact details and attachments to respond and resolve complaints.</p>
+      ["scope", "Who we are", <p>The <a href="#contact">MySpace operator</a> is responsible for the personal information collected through www.myspace.design. This policy applies to visitors, account holders and customers. Our <Link href="/terms-and-conditions">Terms and Conditions</Link> govern use of the service.</p>],
+      ["information", "Information we collect and use", <>
+        <p><strong>Account and profile.</strong> We use your sign-in identifier, verified email address, name and profile picture to recognise you and manage your account. We do not receive your Google password. Optional details such as your location, home type and preferred units help personalise your designs.</p>
+        <p><strong>Projects.</strong> We process the photos, descriptions, measurements, budgets, preferences and messages you submit to create and revise room designs. We keep your drafts, designs, shopping lists and project history so you can return to them. We use Vastu preferences only when you enable that feature.</p>
+        <p><strong>Purchases.</strong> If you buy a plan or credits, we may receive billing details, payment status, transaction references and subscription information. We use these records to provide access, manage renewals, resolve disputes, process refunds and meet accounting obligations.</p>
+        <p><strong>Site activity and support.</strong> We use essential cookies to sign you in and maintain your session. We may process IP addresses, browser information, access times, error reports and support correspondence to operate the service, investigate misuse and respond to requests.</p>
       </>],
-      ["choices", "Your choices", <>
-        <p>You can browse the public pages without signing in. The workspace requires Google sign-in. You can describe a room without uploading a photo. Without photos, we cannot use your existing room as a visual reference. Vastu guidance is off unless you enable it.</p>
-        <p>Only upload material you have permission to share. Photos can contain embedded information such as capture location. Remove sensitive metadata and identifying details before uploading. Avoid including other people’s personal information in prompts or files.</p>
+      ["providers", "Sharing and AI processing", <>
+        <p>We share information needed to provide the features you use with service providers that support authentication, hosting, storage, payments and design generation. We may also disclose information to meet legal obligations, respond to lawful requests or protect people and the service against misuse.</p>
+        <p>AI providers may process your room brief, instructions, preferences, uploaded photos and generated images to produce or revise your designs. If you request a 3D preview, the selected design image and project title may be sent to a specialist provider.</p>
+        <p>OpenAI may retain API inputs and outputs to provide the service and monitor abuse. OpenAI states that it does not use API data to train its models by default. Training use requires an explicit opt-in by the API customer. This applies to OpenAI?s processing only. See <a href="https://developers.openai.com/api/docs/guides/your-data/">OpenAI?s API data policy</a> and <a href="https://openai.com/policies/services-agreement/">Services Agreement</a>. The <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a> applies to personal information within its own scope and excludes content handled on behalf of API customers.</p>
+        <p>We and our providers may process or store users? information outside their country of residence, subject to applicable data protection requirements.</p>
       </>],
-      ["providers", "Providers and AI processing", <>
-        <p><strong>Google</strong> handles sign-in and serves profile pictures. <strong>Render</strong> hosts the application. <strong>Supabase</strong> stores account, session, project and design records. <strong>Cloudflare R2</strong> stores private project images separately from catalogue images. Backend storage can also hold local copies of designs and images.</p>
-        <p><strong>OpenRouter and its selected model provider</strong> may receive room briefs and instructions for planning. <strong>OpenAI</strong> may receive prompts, relevant profile preferences, uploaded room photos, product references and generated images for design generation, editing and analysis. Only include details you are comfortable sending for processing.</p>
-        <p><strong>World Labs (Marble)</strong> receives a selected generated image, a display name for the world and instructions when you request a 3D world. We request private generation. Viewing a world may also connect your browser to external asset hosts, including cdnjs and Spark, which receive network details.</p>
-        <p>Providers may process or store data outside India. Their retention and handling depend on the service, configuration, agreements and applicable law. A project deletion in MySpace does not by itself certify that a provider has erased every copy.</p>
-        <p>We may also disclose relevant information when required by law, to respond to lawful requests or to protect people and the service against misuse. Independent sites you visit through product or retailer links apply their own privacy policies.</p>
+      ["security", "Security and retention", <>
+        <p>We limit access to private projects and images to authenticated accounts with the appropriate permissions. We use session verification and access controls to protect personal information against unauthorised access, alteration and disclosure. We notify affected individuals and authorities of breaches when required by law.</p>
+        <p>We retain account information while your account is active and keep saved projects until you delete them or close the account. We may keep limited billing, security or dispute records for as long as required by law or necessary to resolve a claim. Residual backup copies expire according to the applicable backup schedule.</p>
       </>],
-      ["browser", "Cookies and browser drafts", <>
-        <p>MySpace uses a temporary Google sign-in verification cookie for up to 10 minutes. A session cookie and an optional profile photo cookie can last up to 30 days. Signing out clears these account cookies and revokes the current session. Blocking required cookies can prevent sign-in.</p>
-        <p>Your browser also saves drafts and photos in local site storage (IndexedDB). This storage survives sign-out. If online sync fails, the only copy of a photo or draft may be in that browser. Check for sync warnings before clearing site data.</p>
-      </>],
-      ["retention", "Storage and retention", <>
-        <p>Saved projects remain available for ongoing use until deleted or the account is closed. Signing out or leaving an account inactive does not schedule project deletion. We keep profile information to operate the account. Expired sessions cease to grant access, although session records may remain.</p>
-        <p>We may retain limited support, security or legal records where needed for resolving a complaint, investigating abuse or meeting legal duties. Backup copies may remain until the relevant backup is replaced or expires. Different providers have different retention periods. Ask us about a specific record at <ContactEmail />.</p>
-      </>],
-      ["deletion", "Delete a project and its images", <>
-        <p><strong>In your workspace,</strong> find the project in the project list, select <strong>Delete</strong> and confirm. Save any exports you want first. There is no undo option. Close the project on other devices so an older draft is not saved again.</p>
-        <p>For a cloud project, we check ownership. With project image storage enabled, we remove uploaded photos, generated versions and superseded images in that project’s private R2 folder and check it is empty before removing the Supabase project and linked design records. We also clear associated local server designs, chat sessions and the draft in the browser you used.</p>
-        <p>If deletion fails, some files may already be gone. Retry the deletion or contact us with the project name and approximate date. If you deleted a project before automatic image cleanup was introduced, you can ask us to check for remaining copies.</p>
-        <p><strong>Other copies.</strong> Deletion does not reach drafts in other browser profiles, downloaded PDFs, saved images or files you shared. Clear MySpace site data separately on each device to remove browser copies. This also signs you out and may remove other unsynced drafts.</p>
-        <p>Deleting the project removes its saved 3D links from MySpace. It does not automatically delete worlds hosted by World Labs. Contact us for help requesting removal of external copies.</p>
+      ["deletion", "Delete a project", <>
+        <p>Select <strong>Delete</strong> beside a project in your workspace and confirm. This removes the project, its uploaded photos, generated images, drafts, revisions, chat history and shopping lists from active MySpace storage. Other projects and your account remain available.</p>
+        <p>If deletion fails, retry or contact us. Some files may already have been removed. Deletion cannot be undone.</p>
       </>],
       ["account", "Delete your account", <>
-        <p>Email <a href="mailto:contact@myspace.design?subject=Delete%20my%20MySpace%20account">contact@myspace.design</a> from your sign-in address with the subject “Delete my MySpace account”. Say whether you want the entire account and all projects removed or only specific data. There is no in-app account deletion button.</p>
-        <p>We may ask for limited information to verify ownership. Never send a password or one-time code. We will review the request, address deletion across the systems we control, and explain any legal retention requirements or follow-up needed with providers. Closing MySpace does not delete your Google account. Revoking Google access alone does not delete your MySpace data.</p>
+        <p>Where available, choose <strong>Delete account</strong> in your account settings and confirm. You can also email <a href="mailto:contact@myspace.design?subject=Delete%20my%20MySpace%20account">contact@myspace.design</a> from your sign-in address to request deletion. We may verify your identity before proceeding.</p>
+        <p>Once deletion is complete, access ends and we remove your profile, active sessions and all associated projects and content from our active systems, subject to the limited retention described above. This includes uploaded photos, designs, revisions, messages and saved preferences. Deleting your MySpace account does not delete your Google account.</p>
+        <p>Project and account deletion cannot remove files you downloaded, shared or saved on other devices. Copies held by external providers, including separately hosted 3D previews, may require additional removal requests. Contact us for assistance.</p>
       </>],
-      ["rights", "Access, correction and complaints", <>
-        <p>Open the circular account menu and choose <strong>Edit profile</strong> to change your name, location, home type or preferred units. Your Google email is the sign-in identifier. Contact us if it needs attention.</p>
-        <p>Email <ContactEmail /> to request access, a summary of processing and sharing, correction, completion, erasure, withdrawal of consent or help nominating someone to exercise your rights where applicable. Tell us what you want to change. We may need to verify your identity.</p>
-        <p>Where processing depends on consent, you may withdraw it. Withdrawal applies going forward and may prevent features that need the information from working. You can raise a grievance with the officer below and use the remedies available under applicable law, including approaching a competent authority once any required steps are complete.</p>
+      ["rights", "Your rights and choices", <>
+        <p>Use <strong>Edit profile</strong> to update your details. You can contact us to request access, correction, completion or erasure of your information, ask how it has been shared, withdraw consent or nominate someone to exercise your rights where permitted. We may request information to verify your identity.</p>
+        <p>Withdrawing consent affects future processing based on that consent and may limit related features. You may raise a complaint with our grievance officer and pursue remedies available under applicable law.</p>
       </>],
-      ["children", "Children’s information", <p>Accounts are for adults. Parents or legal guardians can design a child’s room themselves without identifying the child. Please do not submit a child’s photo, name or other personal details. If you believe a child’s data has been submitted, contact us so we can investigate and arrange appropriate removal.</p>],
-      ["security", "Keeping information secure", <p>We use account checks for private projects and images and restrict script access to session cookies. No storage or transfer method can eliminate all risk. Secure your Google account, sign out on shared devices and report suspected unauthorised access promptly. We will notify affected people and authorities when required by law.</p>],
-      ["updates", "Policy changes", <p>We will update the date on this page when the policy changes, notify you of significant changes through the service or email and request additional consent where required.</p>],
+      ["children", "Children?s privacy", <p>MySpace accounts are intended for adults. We do not knowingly collect personal information from children. If we learn that a child?s personal information was submitted, we will investigate and take appropriate steps to remove it.</p>],
+      ["updates", "Policy changes", <p>We will update the date on this page when the policy changes, notify you of material changes through the service or email and seek additional consent where required.</p>],
       ["contact", "Contact and grievances", <>
-        <p>Send privacy questions, complaints and deletion requests to the address below. We will respond within applicable legal deadlines.</p>
+        <p>Send privacy questions, complaints and deletion requests to the contact below. We will respond within applicable legal deadlines.</p>
         <OperatorDetails />
       </>],
     ]}

@@ -1,9 +1,13 @@
-function openDraftDatabase(): Promise<IDBDatabase> {
+// Compatibility only. Never create a database or write new drafts.
+async function openDraftDatabase(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return null;
+  const name = "yourspace-project-drafts";
+  if (indexedDB.databases && !(await indexedDB.databases()).some((db) => db.name === name)) return null;
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("yourspace-project-drafts", 1);
+    const request = indexedDB.open(name);
     request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore("drafts", { keyPath: ["ownerId", "id"] });
-      store.createIndex("owner", "ownerId");
+      request.transaction?.abort();
+      resolve(null);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -13,8 +17,9 @@ function openDraftDatabase(): Promise<IDBDatabase> {
 async function withDraftStore<T>(
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
+): Promise<T | undefined> {
   const database = await openDraftDatabase();
+  if (!database) return undefined;
   try {
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction("drafts", mode);
@@ -27,14 +32,10 @@ async function withDraftStore<T>(
   }
 }
 
-export function readProjectDrafts<T>(ownerId: string): Promise<T[]> {
-  return withDraftStore("readonly", (store) => store.index("owner").getAll(ownerId));
+export async function readLegacyDrafts<T>(ownerId: string): Promise<T[]> {
+  return (await withDraftStore<T[]>("readonly", (store) => store.index("owner").getAll(ownerId))) ?? [];
 }
 
-export function writeProjectDraft(draft: { ownerId: string; id: string }) {
-  return withDraftStore("readwrite", (store) => store.put(draft));
-}
-
-export function deleteProjectDraft(ownerId: string, id: string) {
+export function deleteLegacyDraft(ownerId: string, id: string) {
   return withDraftStore("readwrite", (store) => store.delete([ownerId, id]));
 }
