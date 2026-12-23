@@ -167,7 +167,7 @@ export function AccountMenu({ homeowner, onSave }: {
         <div className="ys-account-removal">
           <strong>Delete account</strong>
           <p>Permanently remove your account and all your projects.</p>
-          <Link href="/delete-account" onClick={closeProfile}>Review account deletion →</Link>
+          <Link href="/delete-account" onClick={closeProfile}>Proceed to account deletion →</Link>
         </div>
       </dialog>
     </>
