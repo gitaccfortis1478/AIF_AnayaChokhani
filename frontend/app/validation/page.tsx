@@ -1,5 +1,8 @@
-import { redirect } from "next/navigation";
+"use client";
 
-export default function ValidationPage() {
-  redirect("/workspace");
+import { useEffect } from "react";
+
+export default function WorkspaceRedirect() {
+  useEffect(() => { window.location.replace("/workspace/"); }, []);
+  return <a href="/workspace/">Open your workspace</a>;
 }

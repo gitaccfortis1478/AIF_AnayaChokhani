@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
@@ -61,7 +62,7 @@ export function AccountMenu({ homeowner, onSave }: {
 
   async function signOut() {
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      const response = await fetch(API_BASE + "/api/auth/logout", { method: "POST", credentials: "include" });
       if (!response.ok) throw new Error();
       window.location.replace("/");
     } catch {
@@ -90,7 +91,7 @@ export function AccountMenu({ homeowner, onSave }: {
     setProfileSaving(true);
     setProfileError("");
     try {
-      const response = await fetch("/api/auth/profile", {
+      const response = await fetch(API_BASE + "/api/auth/profile", {
         credentials: "include",
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

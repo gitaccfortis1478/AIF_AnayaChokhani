@@ -155,25 +155,35 @@ R2_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
 R2_BUCKET=myspace-project-images
 R2_ACCESS_KEY_ID=<R2 access key ID>
 R2_SECRET_ACCESS_KEY=<R2 secret access key>
-NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://designmyspace-p2zm.onrender.com
+NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://www.myspace.design
 MYSPACE_COOKIE_SECURE=1
 MYSPACE_COOKIE_SAMESITE=lax
 ```
 
-Deploy the backend first so it accepts POST on `/api/auth/google/config`.
-The Next.js server forwards same-origin `/api/*` requests to the backend so
-Google sign-in and session cookies work with third-party cookies blocked.
-On the frontend Render service, set these values before rebuilding:
+### Render Static Site
+
+Keep FastAPI running as a Web Service. Attach `api.myspace.design` to it and
+verify HTTPS before switching the frontend. Create a Static Site from
+`feature/static-frontend` with root directory `frontend`, build command
+`npm ci && npm run build` and publish directory `out`. No start command is needed.
+Set these public build variables on the Static Site:
 
 ```dotenv
-NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://designmyspace-p2zm.onrender.com
-NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL=https://designmyspace-api.onrender.com
+NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL=https://www.myspace.design
+NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL=https://api.myspace.design
 ```
 
-Add `https://designmyspace-p2zm.onrender.com` to the Google OAuth client's authorized
-JavaScript origins. If `www.myspace.design` still serves the app, also keep that origin
-in Google OAuth and in the backend's comma-separated frontend origins. Rebuild both
-services with the updated settings.
+The browser calls FastAPI directly. Register the exact frontend origin in Google
+OAuth and in the backend's comma-separated allowed frontend origins. For staging,
+use another HTTPS subdomain of myspace.design and include it in both lists.
+Separate onrender.com hosts can lose session cookies in Incognito. Rebuild after
+changing public variables. Never put backend keys on the static site.
+
+New links use `/project/?id=...` and `/design/brief/?id=...&revision_id=...`.
+For old bookmarks add Render **Rewrite** rules from `/project/*` and `/design/*`
+to `/legacy-project.html`. Existing files take precedence. Do not rewrite all
+paths to the homepage. For local preview run `npm start` from frontend after a
+build (requires Python 3). This file-only preview does not emulate Render rewrites.
 
 To verify image storage, sign in, create a project with a room photo, generate an image,
 and reopen the project in another browser with the same account. Generated images and

@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -17,7 +18,7 @@ export function HomeSession({ children }: { children: ReactNode }) {
       request = new AbortController();
       const { signal } = request;
       try {
-        const response = await fetch("/api/auth/me", { credentials: "include", cache: "no-store", signal });
+        const response = await fetch(API_BASE + "/api/auth/me", { credentials: "include", cache: "no-store", signal });
         const profile = response.ok ? (await response.json()).user : null;
         if (!signal.aborted) setUser(profile ?? null);
       } catch {

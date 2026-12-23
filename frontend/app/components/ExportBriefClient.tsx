@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { formatCurrency } from "../data";
@@ -98,9 +99,9 @@ export function ExportBriefClient({ designId, revisionId }: { designId: string; 
   const [exportAction, setExportAction] = useState<"" | "printing" | "downloading">("");
   const [exportError, setExportError] = useState("");
   const revisionQuery = revisionId ? `?revision_id=${encodeURIComponent(revisionId)}` : "";
-  const briefPath = `/design/${designId}/brief${revisionId ? `?revision_id=${encodeURIComponent(revisionId)}` : ""}`;
+  const briefPath = `/design/brief/?id=${encodeURIComponent(designId)}${revisionId ? `&revision_id=${encodeURIComponent(revisionId)}` : ""}`;
   const revisionImageUrl = payload?.revision_id
-    ? `/api/export/${designId}/image?revision_id=${encodeURIComponent(payload.revision_id)}`
+    ? `${API_BASE}/api/export/${designId}/image?revision_id=${encodeURIComponent(payload.revision_id)}`
     : payload?.concept_image_data_url ?? null;
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function ExportBriefClient({ designId, revisionId }: { designId: string; 
       setError("");
       setAuthRequired(false);
       try {
-        const response = await fetch(`/api/export/${designId}${revisionQuery}`, {
+        const response = await fetch(`${API_BASE}/api/export/${designId}${revisionQuery}`, {
           credentials: "include",
           cache: "no-store",
         });

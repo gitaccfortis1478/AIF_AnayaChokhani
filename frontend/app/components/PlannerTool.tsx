@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { formatCurrency, products } from "../data";
@@ -120,7 +121,7 @@ export function PlannerTool() {
     if (dimensionError) { setSessionStatus(dimensionError); return; }
     setSessionStatus("Saving room brief...");
     try {
-      const response = await fetch("/api/session", {
+      const response = await fetch(API_BASE + "/api/session", { credentials: "include",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief: roomBrief }),

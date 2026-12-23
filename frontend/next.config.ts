@@ -17,12 +17,9 @@ const backend = (process.env.NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL
   ?? rootEnv.NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL ?? "").replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
-  // Keep the Google nonce, session and protected images on the browser's own origin.
-  async rewrites() {
-    return backend ? [{ source: "/api/:path*", destination: `${backend}/api/:path*` }] : [];
-  },
-  // Image generation can exceed the default 30-second proxy timeout.
-  experimental: { proxyTimeout: 300_000 },
+  output: "export",
+  trailingSlash: true,
+  images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_MYSPACE_PUBLIC_BACKEND_URL: backend,
     NEXT_PUBLIC_MYSPACE_PUBLIC_FRONTEND_URL:

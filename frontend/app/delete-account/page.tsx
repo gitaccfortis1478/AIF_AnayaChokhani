@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { clearLegacyAccountDrafts } from "../components/projectDrafts";
@@ -17,7 +18,7 @@ export default function DeleteAccountPage() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/auth/me", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(API_BASE + "/api/auth/me", { credentials: "include", cache: "no-store", signal: controller.signal });
         if (response.status === 401) {
           window.location.replace("/login?next=/delete-account");
           return;
@@ -40,7 +41,7 @@ export default function DeleteAccountPage() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/auth/account", {
+      const response = await fetch(API_BASE + "/api/auth/account", {
         method: "DELETE", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), confirmed }),

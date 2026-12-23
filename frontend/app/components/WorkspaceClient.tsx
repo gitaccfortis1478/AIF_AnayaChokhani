@@ -1,5 +1,6 @@
 "use client";
 
+import { API_BASE } from "../apiBase";
 import type { FormEvent } from "react";
 import { AccountMenu, units, type StoredHomeowner } from "./AccountMenu";
 import Link from "next/link";
@@ -19,7 +20,7 @@ const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "C"] as const;
 const progressStates = ["planning", "designing", "grounding", "checking", "revising", "passed", "failed", "error"] as const;
 const tabs = ["shopping", "vastu"] as const;
 const wizardSteps = ["Space", "Style", "Preferences", "Vastu", "Budget", "Review"] as const;
-const API_BASE = ""; // Same-origin Next.js rewrite, including authenticated image URLs.
+
 const MIN_BUDGET = 50000;
 const MAX_BUDGET = 500000;
 const BUDGET_STEP = 5000;
@@ -873,7 +874,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
   useEffect(() => {
     let active = true;
     mounted.current = true;
-    const next = routeId ? `/project/${encodeURIComponent(routeId)}` : "/workspace";
+    const next = routeId ? `/project/?id=${encodeURIComponent(routeId)}` : "/workspace";
     apiFetch("/api/auth/me")
       .then(async (response) => {
         if (!active) return;
@@ -1080,7 +1081,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       updatedAt: new Date().toISOString(), intake: nextIntake,
     };
     await syncDraft(draft);
-    if (mounted.current) router.push(`/project/${encodeURIComponent(draft.id)}`);
+    if (mounted.current) router.push(`/project/?id=${encodeURIComponent(draft.id)}`);
   }
 
   async function recoverDraft(draft: ProjectDraft) {
@@ -1094,7 +1095,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       const id = newProjectId();
       await syncDraft({ ...draft, id, intake: { ...draft.intake, photos, selectedRevisionId: "" } });
       await deleteLegacyDraft(draft.ownerId, draft.id);
-      if (mounted.current) router.push("/project/" + encodeURIComponent(id));
+      if (mounted.current) router.push("/project/?id=" + encodeURIComponent(id));
     } catch {
       setDraftError("Could not finish recovering this draft. Check saved projects before retrying.");
     } finally {
@@ -1690,7 +1691,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
       <section className="ys-app-shell workspace-login-required">
         <h1>Sign in to open your projects</h1>
         <p>Your saved rooms and recommendations are available only inside your account.</p>
-        <Link className="ys-solid-button" href={`/login?next=${encodeURIComponent(routeId ? `/project/${encodeURIComponent(routeId)}` : "/workspace")}`}>Go to sign in</Link>
+        <Link className="ys-solid-button" href={`/login?next=${encodeURIComponent(routeId ? `/project/?id=${encodeURIComponent(routeId)}` : "/workspace")}`}>Go to sign in</Link>
       </section>
     );
   }
@@ -1719,7 +1720,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
               <div key={savedProject.projectId} className={`ys-project-row ${savedProject.projectId === currentProjectId ? "active" : ""}`}>
                 <Link
                   className="ys-project-open"
-                  href={`/project/${encodeURIComponent(savedProject.routeId)}`}
+                  href={`/project/?id=${encodeURIComponent(savedProject.routeId)}`}
                   aria-current={savedProject.routeId === routeId ? "page" : undefined}
                 >
                   <img src={savedProject.preview} alt="" onError={(event) => { event.currentTarget.src = "/product-placeholder.svg"; }} />
@@ -2250,7 +2251,7 @@ export function WorkspaceClient({ routeId }: { routeId?: string }) {
                         {design.last_revision_request ? <button className="secondary-button" type="button" disabled={loading || conceptLoading} onClick={retryPendingRevision}>Retry pending image</button> : null}
                         <a
                           className="secondary-button"
-                          href={`/design/${design.design_id}/brief${selectedRevision?.revision_id ? `?revision_id=${encodeURIComponent(selectedRevision.revision_id)}` : ""}`}
+                          href={`/design/brief/?id=${encodeURIComponent(design.design_id)}${selectedRevision?.revision_id ? `&revision_id=${encodeURIComponent(selectedRevision.revision_id)}` : ""}`}
                         >
                           Export selected version
                         </a>

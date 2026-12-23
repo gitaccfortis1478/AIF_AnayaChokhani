@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Opening project | MySpace</title>
+<a href="/workspace/">Open your workspace</a>
+<script>
+  // Render rewrites keep the original URL, including the selected revision.
+  const match = location.pathname.match(/^\/(project|design)\/([^/]+)(\/brief)?\/?$/);
+  if (match && match[2] !== "brief") {
+    const query = new URLSearchParams(location.search);
+    query.set("id", decodeURIComponent(match[2]));
+    location.replace((match[3] ? "/design/brief/" : "/project/") + "?" + query + location.hash);
+  }
+</script>
+</html>
